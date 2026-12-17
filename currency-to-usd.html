@@ -68,6 +68,9 @@ textarea#src::placeholder{color:var(--dim)}
 #work col.rubcol{width:0}
 #work.rub-on col.rubcol{width:118px}
 td.rubcol{color:#c9cbd2}
+td.adj::before{content:"• ";color:var(--accent)}
+select.sm{height:28px;padding:0 4px}
+.scale{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
 .rate .hint{font-size:12px;color:var(--muted);min-height:17px;margin-top:5px}
 .rate.bad input{border-color:var(--err-line);background:var(--err-bg)}
 .rate.bad .hint{color:var(--err)}
@@ -179,7 +182,7 @@ select.cur option{background:var(--card);color:var(--text)}
     <div class="card">
       <div class="card-h"><b>Позиции</b><span class="muted">валюта у каждой строки · Shift+клик выделяет диапазон</span></div>
       <table id="work">
-        <colgroup><col style="width:40px"><col style="width:38px"><col><col style="width:124px"><col style="width:92px"><col class="rubcol"><col style="width:104px"></colgroup>
+        <colgroup><col style="width:40px"><col style="width:38px"><col><col style="width:124px"><col style="width:92px"><col class="rubcol"><col style="width:132px"></colgroup>
         <thead><tr>
           <th class="c-chk"><input type="checkbox" id="selAll" aria-label="Выделить все"></th>
           <th>№</th><th>Позиция</th><th class="num">Сумма</th><th>Валюта</th><th class="num rubcol">В рублях</th><th class="num">USD</th>
@@ -188,9 +191,13 @@ select.cur option{background:var(--card);color:var(--text)}
       </table>
     </div>
     <div class="card">
-      <div class="card-h"><b>Результат</b><span class="spacer"></span><span id="resTotal" class="muted num"></span></div>
+      <div class="card-h"><b>Результат</b>
+        <label class="scale">знаков
+          <select class="inp sm" id="scaleSel" aria-label="Знаков после запятой в результате"><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option></select>
+        </label>
+        <span class="spacer"></span><span id="resTotal" class="muted num"></span></div>
       <table id="result">
-        <colgroup><col><col style="width:124px"></colgroup>
+        <colgroup><col><col style="width:150px"></colgroup>
         <thead><tr><th>Позиция</th><th class="num">Сумма в USD</th></tr></thead>
         <tbody></tbody>
       </table>
@@ -351,23 +358,48 @@ var CORE = (function(){
   }
 
   // TSV для буфера: название \t сумма (запятая, без $ и разделителей тысяч)
-  function buildTsv(rows, res){
+  // Округление строк до k знаков методом наибольших остатков: каждая строка округляется вниз,
+  // затем недостающие единицы последнего знака получают строки с самыми большими отброшенными долями.
+  // Сумма округлённых строк в точности равна итогу, округлённому до k знаков (half-up).
+  function allocate(res, k){
+    var scale = pow10(k), items = [], floorSum = 0n;
+    var units = res.out.map(function(o, i){
+      if (!o || !o.usd) return null;
+      var m = o.usd.p * scale, q = o.usd.q, f = m / q;
+      if (m % q !== 0n && m < 0n) f -= 1n;            // floor и для отрицательных сумм
+      items.push({ i: i, rem: m - f * q, q: q });     // отброшенная доля = rem / q, в [0, 1)
+      floorSum += f;
+      return f;
+    });
+    var total = roundTo(res.exact, k), extra = total - floorSum;
+    items.sort(function(a, b){
+      var x = a.rem * b.q, y = b.rem * a.q;           // сравнение долей без float
+      return x > y ? -1 : x < y ? 1 : a.i - b.i;
+    });
+    for (var j = 0; j < items.length && extra > 0n; j++, extra--) units[items[j].i] += 1n;
+    var adjusted = units.map(function(u, i){ return u !== null && u !== roundTo(res.out[i].usd, k); });
+    return { k: k, units: units, total: total, adjusted: adjusted };
+  }
+
+  // TSV для буфера: название \t сумма (запятая, без $ и разделителей тысяч).
+  // С alloc — значения из allocate (k знаков), без него — округление каждой строки до центов.
+  function buildTsv(rows, res, alloc){
     return rows.map(function(r, i){
       var name = String(r.name).replace(/[\t\r\n]+/g, ' ');
       if (r.kind !== 'ok' || !res.out[i] || res.out[i].cents === null) return name + '\t';
-      return name + '\t' + fmtCents(res.out[i].cents, '');
+      return name + '\t' + (alloc ? fmtScaled(alloc.units[i], alloc.k, '') : fmtCents(res.out[i].cents, ''));
     }).join('\n');
   }
 
   return { CUR: CUR, DEFAULT_DIR: DEFAULT_DIR, parseDecimal: parseDecimal, parseInput: parseInput, defaultCur: defaultCur,
-           parseRate: parseRate, compute: compute, needs: needs, buildTsv: buildTsv, roundTo: roundTo, rDiv: rDiv, ZERO: ZERO,
+           parseRate: parseRate, compute: compute, needs: needs, allocate: allocate, buildTsv: buildTsv, roundTo: roundTo, rDiv: rDiv, ZERO: ZERO,
            fmtScaled: fmtScaled, fmtCents: fmtCents, fmtDec: fmtDec, fmtSig: fmtSig };
 })();
 // ===================== CORE:END =====================
 
 (function(){
   var C = CORE;
-  var STORE_KEY = 'currencyToUsd.rates.v1', MODE_KEY = 'currencyToUsd.mode.v1';
+  var STORE_KEY = 'currencyToUsd.rates.v1', MODE_KEY = 'currencyToUsd.mode.v1', SCALE_KEY = 'currencyToUsd.scale.v1';
   var $ = function(id){ return document.getElementById(id); };
 
   var state = {
@@ -376,7 +408,9 @@ var CORE = (function(){
     selected: new Set(),    // ключи выделенных строк
     // курс всегда задаётся как «1 USD = X валюты»
     rates: { EUR: { raw: '', dir: 'usd2cur' }, RUB: { raw: '', dir: 'usd2cur' }, EURRUB: { raw: '' } },
-    mode: 'direct',   // 'direct' — напрямую в USD, 'rub' — вся таблица сначала в рубли, потом в USD
+    mode: 'direct',
+    scale: 6,         // знаков после запятой в результате и в копии
+    alloc: null,   // 'direct' — напрямую в USD, 'rub' — вся таблица сначала в рубли, потом в USD
     res: null, anchor: null
   };
 
@@ -411,6 +445,8 @@ var CORE = (function(){
       if (saved.EURRUB && typeof saved.EURRUB.raw === 'string') state.rates.EURRUB.raw = saved.EURRUB.raw;
     }
     if (localStorage.getItem(MODE_KEY) === 'rub') state.mode = 'rub';
+    var sc = +localStorage.getItem(SCALE_KEY);
+    if ([2, 4, 6, 8, 10].indexOf(sc) >= 0) state.scale = sc;
   } catch (e) {}
   function saveMode(){ try { localStorage.setItem(MODE_KEY, state.mode); } catch (e) {} }
   function saveRates(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state.rates)); } catch (e) {} }
@@ -441,6 +477,12 @@ var CORE = (function(){
     inp.addEventListener('input', function(){ state.rates[k].raw = inp.value; saveRates(); update(); });
     $('rates').appendChild(box);
     rateUi[k] = { box: box, inp: inp, hint: hint };
+  });
+  $('scaleSel').value = String(state.scale);
+  $('scaleSel').addEventListener('change', function(){
+    state.scale = +this.value;
+    try { localStorage.setItem(SCALE_KEY, String(state.scale)); } catch (e) {}
+    update();
   });
   $('modeSeg').addEventListener('click', function(e){
     var b = e.target.closest('button[data-mode]'); if (!b) return;
@@ -539,7 +581,10 @@ var CORE = (function(){
   function update(){
     var res = C.compute(state.rows, state.rates, state.mode);
     state.res = res;
-    var rubMode = res.mode === 'rub';
+    var rubMode = res.mode === 'rub', k = state.scale;
+    var alloc = C.allocate(res, k);   // строки, сумма которых в точности равна итогу
+    state.alloc = alloc;
+    var nAdj = alloc.adjusted.filter(Boolean).length;
     $('work').classList.toggle('rub-on', rubMode);
     [].forEach.call($('modeSeg').querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', b.dataset.mode === res.mode); });
     var used = {}, okCount = 0, errRows = [], viaSpaces = 0;
@@ -557,9 +602,12 @@ var CORE = (function(){
       d.chk.checked = isSel;
       if (d.sel.value !== r.cur) d.sel.value = r.cur;
       d.sel.className = 'cur ' + r.cur;
-      var txt = miss ? 'нет курса' : usd(o.cents);
+      var txt = miss ? 'нет курса' : C.fmtScaled(alloc.units[i], k);
       d.wUsd.textContent = txt; d.rUsd.textContent = miss ? '—' : txt;
-      d.wUsd.title = miss ? 'Нужен курс: ' + o.lack.map(rateName).join(', ') : exact10(o.usd) + ' (точно до 10 знаков)';
+      var adj = !miss && alloc.adjusted[i];
+      d.rUsd.className = 'num usd' + (adj ? ' adj' : '');
+      d.wUsd.title = d.rUsd.title = miss ? 'Нужен курс: ' + o.lack.map(rateName).join(', ')
+        : 'точно: ' + exact10(o.usd) + (adj ? '\nпоследний знак поправлен на 1, чтобы сумма строк совпала с итогом' : '');
       d.wRub.textContent = o.rub ? usd(C.roundTo(o.rub, 2)) : (rubMode ? 'нет курса' : '');
       d.wRub.title = o.rub ? exact10(o.rub) + ' ₽ (точно до 10 знаков)' : '';
     });
@@ -615,14 +663,14 @@ var CORE = (function(){
     // результат и копирование
     var copyBtn = $('copyBtn'), note = $('copyNote');
     if (!copyBtn.classList.contains('done')) copyBtn.disabled = okCount === 0 || res.missing > 0;
-    $('resTotal').textContent = okCount ? 'итого ' + usd(res.exactCents) + ' USD' + (res.missing ? ' (без ' + res.missing + ')' : '') : '';
+    $('resTotal').textContent = okCount && res.computed ? 'итого ' + C.fmtScaled(alloc.total, k) + ' USD' + (res.missing ? ' (без ' + res.missing + ')' : '') : '';
     note.className = '';
     if (!okCount) note.textContent = '';
     else if (res.missing) { note.textContent = 'Введите курс, чтобы посчитать все строки'; note.className = 'warn'; }
     else if (errRows.length) { note.textContent = 'Нераспознанные строки скопируются с пустой суммой'; note.className = 'warn'; }
-    else note.textContent = okCount + ' ' + plural(okCount, ['строка', 'строки', 'строк']) + ' «название ⇥ сумма», без итога';
+    else note.textContent = okCount + ' ' + plural(okCount, ['строка', 'строки', 'строк']) + ', ' + k + ' ' + plural(k, ['знак', 'знака', 'знаков']) + ' после запятой, без итога';
 
-    renderCheck(res, okCount, errRows.length);
+    renderCheck(res, okCount, errRows.length, alloc, nAdj);
   }
 
   function kpi(cls, label, value, title, subs){
@@ -630,16 +678,17 @@ var CORE = (function(){
     subs.forEach(function(s){ if (s) box.appendChild(el('div', { cls: 's' + (s.warn ? ' warn' : ''), text: s.text || s })); });
     return box;
   }
-  function renderCheck(res, okCount, errCount){
+  function renderCheck(res, okCount, errCount, alloc, nAdj){
     var box = $('check'); box.textContent = '';
     box.classList.toggle('k5', res.mode === 'rub');
     // итог: только из неокруглённых сумм строк
     box.appendChild(kpi('main', el('div', { cls: 'k', text: 'Итог из неокруглённых сумм строк' }),
-      okCount && res.computed ? usd(res.exactCents) + ' $' : '—',
-      okCount && res.computed ? exact10(res.exact) : '',
+      okCount && res.computed ? C.fmtScaled(alloc.total, alloc.k) + ' $' : '—',
+      okCount && res.computed ? 'точно: ' + exact10(res.exact) : '',
       [res.missing
         ? { text: 'без ' + res.missing + ' ' + plural(res.missing, ['строки', 'строк', 'строк']) + ': нет курса', warn: true }
-        : (okCount ? 'точное значение — при наведении' : 'вставьте данные')]));
+        : (okCount ? 'совпадает с суммой строк результата ✓' : 'вставьте данные'),
+       okCount && res.computed && nAdj ? '• ' + nAdj + ' ' + plural(nAdj, ['строка поправлена', 'строки поправлены', 'строк поправлено']) + ' на 1 в последнем знаке' : null]));
     if (res.mode === 'rub') renderRubCards(box, res); else C.CUR.forEach(function(c){
       var b = res.by[c], rate = res.rates[c], raw = state.rates[c].raw.trim();
       var val = !b.count ? '—' : (b.missing === b.count ? '—' : usd(C.roundTo(b.usd, 2)) + ' $');
@@ -678,7 +727,7 @@ var CORE = (function(){
 
   // ---------- копирование ----------
   $('copyBtn').addEventListener('click', function(){
-    var btn = this, text = C.buildTsv(state.rows, state.res);
+    var btn = this, text = C.buildTsv(state.rows, state.res, state.alloc);
     var done = function(){
       btn.textContent = 'Скопировано ✓'; btn.classList.add('done');
       clearTimeout(btn._t);
