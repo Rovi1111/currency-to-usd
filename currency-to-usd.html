@@ -58,6 +58,16 @@ textarea#src::placeholder{color:var(--dim)}
   font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);outline:none}
 .formula input:focus{border-color:#454a66}
 .formula input::placeholder{color:var(--dim)}
+.rate[hidden]{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;height:34px;background:var(--field)}
+.seg button{border:0;background:none;padding:0 13px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-bg);color:#fff;font-weight:600}
+#work th.rubcol,#work td.rubcol{display:none}
+#work.rub-on th.rubcol,#work.rub-on td.rubcol{display:table-cell}
+#work col.rubcol{width:0}
+#work.rub-on col.rubcol{width:118px}
+td.rubcol{color:#c9cbd2}
 .rate .hint{font-size:12px;color:var(--muted);min-height:17px;margin-top:5px}
 .rate.bad input{border-color:var(--err-line);background:var(--err-bg)}
 .rate.bad .hint{color:var(--err)}
@@ -111,6 +121,7 @@ select.cur:focus{outline:none;border-color:#454a66}
 select.cur option{background:var(--card);color:var(--text)}
 
 .kpis{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:16px}
+.kpis.k5{grid-template-columns:1.2fr 1.15fr 1fr 1fr .9fr}
 .kpi{padding:16px}
 .kpi .k{font-size:12.5px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:8px}
 .kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
@@ -121,7 +132,7 @@ select.cur option{background:var(--card);color:var(--text)}
 
 @media (max-width:1000px){
   .top,.tables{grid-template-columns:minmax(0,1fr)}
-  .kpis{grid-template-columns:1fr 1fr}
+  .kpis,.kpis.k5{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
@@ -143,12 +154,16 @@ select.cur option{background:var(--card);color:var(--text)}
       <div class="foot" id="parseHead">Строк: 0</div>
     </div>
     <div class="card pad">
-      <span class="lbl">Курсы к доллару <span style="color:var(--dim)">· запоминаются в этом браузере</span></span>
+      <span class="lbl">Курсы <span style="color:var(--dim)">· запоминаются в этом браузере</span></span>
       <div id="rates"></div>
     </div>
   </section>
 
   <div class="toolbar">
+    <div class="seg" id="modeSeg" role="group" aria-label="Как пересчитывать таблицу">
+      <button type="button" data-mode="direct">Напрямую в USD</button>
+      <button type="button" data-mode="rub">Через рубли</button>
+    </div>
     <button class="btn" id="clearBtn" type="button">Очистить</button>
     <select class="inp" id="bulkCur" aria-label="Валюта для выделенных"><option>EUR</option><option>RUB</option></select>
     <button class="btn" id="bulkApply" type="button" disabled>Применить к выделенным</button>
@@ -164,10 +179,10 @@ select.cur option{background:var(--card);color:var(--text)}
     <div class="card">
       <div class="card-h"><b>Позиции</b><span class="muted">валюта у каждой строки · Shift+клик выделяет диапазон</span></div>
       <table id="work">
-        <colgroup><col style="width:40px"><col style="width:38px"><col><col style="width:124px"><col style="width:92px"><col style="width:104px"></colgroup>
+        <colgroup><col style="width:40px"><col style="width:38px"><col><col style="width:124px"><col style="width:92px"><col class="rubcol"><col style="width:104px"></colgroup>
         <thead><tr>
           <th class="c-chk"><input type="checkbox" id="selAll" aria-label="Выделить все"></th>
-          <th>№</th><th>Позиция</th><th class="num">Сумма</th><th>Валюта</th><th class="num">USD</th>
+          <th>№</th><th>Позиция</th><th class="num">Сумма</th><th>Валюта</th><th class="num rubcol">В рублях</th><th class="num">USD</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -292,28 +307,47 @@ var CORE = (function(){
     return dir === 'usd2cur' ? rDiv(amountRat, rate) : rMul(amountRat, rate);
   }
 
-  // rows: [{kind, cur, amount}], rates: {EUR:{raw, dir}, RUB:{raw, dir}}
-  function compute(rows, rates){
-    var rr = {}, by = {};
-    CUR.forEach(function(c){
-      rr[c] = parseRate(rates[c].raw);
-      by[c] = { count: 0, sum: DZERO, usd: ZERO, usdCents: 0n, missing: 0 };
-    });
-    var exact = ZERO, centsSum = 0n, missing = 0, computed = 0;
+  // Какие курсы нужны строке в каждом режиме.
+  // direct: EUR → USD по «1 USD = X EUR», RUB → USD по «1 USD = X RUB».
+  // rub:    EUR → RUB по «1 EUR = Y RUB» → USD по «1 USD = Z RUB»; RUB → USD по «1 USD = Z RUB».
+  function needs(cur, mode){
+    if (mode === 'rub') return cur === 'EUR' ? ['EURRUB', 'RUB'] : ['RUB'];
+    return [cur];
+  }
+
+  // rows: [{kind, cur, amount}], rates: {EUR:{raw, dir}, RUB:{raw, dir}, EURRUB:{raw}}, mode: 'direct' | 'rub'
+  function compute(rows, rates, mode){
+    mode = mode === 'rub' ? 'rub' : 'direct';
+    var rr = {
+      EUR: parseRate(rates.EUR.raw), RUB: parseRate(rates.RUB.raw),
+      EURRUB: parseRate(rates.EURRUB ? rates.EURRUB.raw : '')
+    };
+    var by = {};
+    CUR.forEach(function(c){ by[c] = { count: 0, sum: DZERO, usd: ZERO, usdCents: 0n, rub: ZERO, rubMissing: 0, missing: 0 }; });
+    var missingBy = { EUR: 0, RUB: 0, EURRUB: 0 };   // сколько строк ждут каждый курс
+    var exact = ZERO, centsSum = 0n, missing = 0, computed = 0, exactRub = ZERO, rubMissing = 0;
     var out = rows.map(function(row){
       if (row.kind !== 'ok') return null;
-      var b = by[row.cur];
+      var b = by[row.cur], a = decToRat(row.amount);
       b.count++; b.sum = decAdd(b.sum, row.amount);
-      var rate = rr[row.cur];
-      if (!rate) { b.missing++; missing++; return { usd: null, cents: null }; }
-      var usd = toUsd(decToRat(row.amount), rate, rates[row.cur].dir);
+      var lack = needs(row.cur, mode).filter(function(k){ return !rr[k]; });
+      lack.forEach(function(k){ missingBy[k]++; });
+      var rub = null;
+      if (mode === 'rub') {
+        // рубли считаются точно, без округления до копеек
+        if (row.cur === 'RUB') rub = a; else if (rr.EURRUB) rub = rMul(a, rr.EURRUB);
+        if (rub) { b.rub = rAdd(b.rub, rub); exactRub = rAdd(exactRub, rub); } else { b.rubMissing++; rubMissing++; }
+      }
+      if (lack.length) { b.missing++; missing++; return { usd: null, cents: null, rub: rub, lack: lack }; }
+      var usd = mode === 'rub' ? rDiv(rub, rr.RUB) : toUsd(a, rr[row.cur], rates[row.cur].dir);
       var cents = roundTo(usd, 2);
       b.usd = rAdd(b.usd, usd); b.usdCents += cents;
       exact = rAdd(exact, usd); centsSum += cents; computed++;
-      return { usd: usd, cents: cents };
+      return { usd: usd, cents: cents, rub: rub, lack: lack };
     });
-    return { out: out, by: by, rates: rr, exact: exact, exactCents: roundTo(exact, 2),
-             centsSum: centsSum, missing: missing, computed: computed };
+    return { mode: mode, out: out, by: by, rates: rr, exact: exact, exactCents: roundTo(exact, 2),
+             centsSum: centsSum, missing: missing, missingBy: missingBy, computed: computed,
+             exactRub: exactRub, rubMissing: rubMissing };
   }
 
   // TSV для буфера: название \t сумма (запятая, без $ и разделителей тысяч)
@@ -326,14 +360,14 @@ var CORE = (function(){
   }
 
   return { CUR: CUR, DEFAULT_DIR: DEFAULT_DIR, parseDecimal: parseDecimal, parseInput: parseInput, defaultCur: defaultCur,
-           parseRate: parseRate, compute: compute, buildTsv: buildTsv, roundTo: roundTo, rDiv: rDiv, ZERO: ZERO,
+           parseRate: parseRate, compute: compute, needs: needs, buildTsv: buildTsv, roundTo: roundTo, rDiv: rDiv, ZERO: ZERO,
            fmtScaled: fmtScaled, fmtCents: fmtCents, fmtDec: fmtDec, fmtSig: fmtSig };
 })();
 // ===================== CORE:END =====================
 
 (function(){
   var C = CORE;
-  var STORE_KEY = 'currencyToUsd.rates.v1';
+  var STORE_KEY = 'currencyToUsd.rates.v1', MODE_KEY = 'currencyToUsd.mode.v1';
   var $ = function(id){ return document.getElementById(id); };
 
   var state = {
@@ -341,7 +375,8 @@ var CORE = (function(){
     overrides: new Map(),   // ключ строки → валюта, выбранная вручную
     selected: new Set(),    // ключи выделенных строк
     // курс всегда задаётся как «1 USD = X валюты»
-    rates: { EUR: { raw: '', dir: 'usd2cur' }, RUB: { raw: '', dir: 'usd2cur' } },
+    rates: { EUR: { raw: '', dir: 'usd2cur' }, RUB: { raw: '', dir: 'usd2cur' }, EURRUB: { raw: '' } },
+    mode: 'direct',   // 'direct' — напрямую в USD, 'rub' — вся таблица сначала в рубли, потом в USD
     res: null, anchor: null
   };
 
@@ -368,32 +403,48 @@ var CORE = (function(){
   // ---------- курсы ----------
   try {
     var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    if (saved) C.CUR.forEach(function(c){
-      // курс, сохранённый в старом направлении «1 валюта = X USD», не подставляем: он значит другое
-      if (saved[c] && typeof saved[c].raw === 'string' && saved[c].dir === 'usd2cur') state.rates[c].raw = saved[c].raw;
-    });
+    if (saved) {
+      C.CUR.forEach(function(c){
+        // курс, сохранённый в старом направлении «1 валюта = X USD», не подставляем: он значит другое
+        if (saved[c] && typeof saved[c].raw === 'string' && saved[c].dir === 'usd2cur') state.rates[c].raw = saved[c].raw;
+      });
+      if (saved.EURRUB && typeof saved.EURRUB.raw === 'string') state.rates.EURRUB.raw = saved.EURRUB.raw;
+    }
+    if (localStorage.getItem(MODE_KEY) === 'rub') state.mode = 'rub';
   } catch (e) {}
+  function saveMode(){ try { localStorage.setItem(MODE_KEY, state.mode); } catch (e) {} }
   function saveRates(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state.rates)); } catch (e) {} }
 
-  function rateText(c){
-    var r = state.rates[c], v = r.raw.trim();
-    return r.dir === 'cur2usd' ? '1 ' + c + ' = ' + v + ' USD' : '1 USD = ' + v + ' ' + c;
-  }
+  // Поля курсов. EUR нужен только в режиме «напрямую», EURRUB — только «через рубли», RUB — в обоих.
+  var RATE = {
+    EUR:    { pill: 'EUR', lbl: 'Сколько EUR за 1 доллар', lhs: '1 USD =', rhs: 'EUR', inv: 'то есть 1 EUR ≈ {v} USD' },
+    EURRUB: { pill: 'EUR', lbl: 'Сколько RUB за 1 евро',   lhs: '1 EUR =', rhs: 'RUB', inv: 'то есть 1 RUB ≈ {v} EUR' },
+    RUB:    { pill: 'RUB', lbl: 'Сколько RUB за 1 доллар', lhs: '1 USD =', rhs: 'RUB', inv: 'то есть 1 RUB ≈ {v} USD' }
+  };
+  var RATE_KEYS = ['EUR', 'EURRUB', 'RUB'];
+  function rateName(k){ return RATE[k].lhs + ' X ' + RATE[k].rhs; }
+  function rateText(k){ return RATE[k].lhs + ' ' + state.rates[k].raw.trim() + ' ' + RATE[k].rhs; }
+  function rateShown(k){ return state.mode === 'rub' ? k !== 'EUR' : k !== 'EURRUB'; }
 
   var rateUi = {};
-  C.CUR.forEach(function(c){
-    var lhs = el('span', { text: '1 USD =' }), rhs = el('span', { text: c });
-    var inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', placeholder: 'курс', 'aria-label': 'Курс ' + c });
+  RATE_KEYS.forEach(function(k){
+    var cfg = RATE[k];
+    var inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', placeholder: 'курс', 'aria-label': 'Курс ' + rateName(k) });
     var hint = el('div', { cls: 'hint' });
     var box = el('div', { cls: 'rate' },
-      el('div', { cls: 'cur' }, el('span', { cls: 'pill ' + c, text: c })),
+      el('div', { cls: 'cur' }, el('span', { cls: 'pill ' + cfg.pill, text: cfg.pill })),
       el('div', null,
-        el('span', { cls: 'lbl', text: 'Сколько ' + c + ' за 1 доллар' }), el('div', { cls: 'formula' }, lhs, inp, rhs),
+        el('span', { cls: 'lbl', text: cfg.lbl }),
+        el('div', { cls: 'formula' }, el('span', { text: cfg.lhs }), inp, el('span', { text: cfg.rhs })),
         hint));
-    inp.value = state.rates[c].raw;
-    inp.addEventListener('input', function(){ state.rates[c].raw = inp.value; saveRates(); update(); });
+    inp.value = state.rates[k].raw;
+    inp.addEventListener('input', function(){ state.rates[k].raw = inp.value; saveRates(); update(); });
     $('rates').appendChild(box);
-    rateUi[c] = { box: box, inp: inp, hint: hint };
+    rateUi[k] = { box: box, inp: inp, hint: hint };
+  });
+  $('modeSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-mode]'); if (!b) return;
+    state.mode = b.dataset.mode; saveMode(); update();
   });
 
   // ---------- разбор ----------
@@ -420,7 +471,7 @@ var CORE = (function(){
     var wb = $('work').tBodies[0], rb = $('result').tBodies[0];
     wb.textContent = ''; rb.textContent = ''; dom = [];
     if (!state.rows.length) {
-      wb.appendChild(el('tr', { cls: 'empty' }, el('td', { colspan: '6', text: 'Вставьте данные в поле выше: название, Tab, сумма' })));
+      wb.appendChild(el('tr', { cls: 'empty' }, el('td', { colspan: '7', text: 'Вставьте данные в поле выше: название, Tab, сумма' })));
       rb.appendChild(el('tr', { cls: 'empty' }, el('td', { colspan: '2', text: '—' })));
       return;
     }
@@ -430,7 +481,7 @@ var CORE = (function(){
       if (r.kind !== 'ok') {
         wf.appendChild(el('tr', { cls: 'err' },
           el('td', { cls: 'c-chk' }), el('td', { cls: 'idx', text: n }),
-          el('td', { colspan: '4', cls: 'name', title: r.raw, text: 'строка ' + r.line + ': ' + r.reason + ' — ' + r.raw })));
+          el('td', { colspan: '5', cls: 'name', title: r.raw, text: 'строка ' + r.line + ': ' + r.reason + ' — ' + r.raw })));
         rf.appendChild(el('tr', { cls: 'err' }, el('td', { cls: 'name', title: r.raw, text: r.name || r.raw }), el('td', { cls: 'num', text: '—' })));
         dom.push(null);
         return;
@@ -439,15 +490,15 @@ var CORE = (function(){
       chk.dataset.i = i;
       var sel = el('select', { cls: 'cur', 'aria-label': 'Валюта строки ' + n }, el('option', { text: 'EUR' }), el('option', { text: 'RUB' }));
       sel.dataset.i = i;
-      var wUsd = el('td', { cls: 'num usd' }), rUsd = el('td', { cls: 'num usd' });
+      var wUsd = el('td', { cls: 'num usd' }), rUsd = el('td', { cls: 'num usd' }), wRub = el('td', { cls: 'num rubcol' });
       var wtr = el('tr', null,
         el('td', { cls: 'c-chk' }, chk), el('td', { cls: 'idx', text: n }),
         el('td', { cls: 'name', title: r.name, text: r.name }),
         el('td', { cls: 'num', title: r.amountRaw, text: C.fmtDec(r.amount) }),
-        el('td', null, sel), wUsd);
+        el('td', null, sel), wRub, wUsd);
       var rtr = el('tr', null, el('td', { cls: 'name', title: r.name, text: r.name }), rUsd);
       wf.appendChild(wtr); rf.appendChild(rtr);
-      dom.push({ wtr: wtr, rtr: rtr, chk: chk, sel: sel, wUsd: wUsd, rUsd: rUsd });
+      dom.push({ wtr: wtr, rtr: rtr, chk: chk, sel: sel, wUsd: wUsd, rUsd: rUsd, wRub: wRub });
     });
     wb.appendChild(wf); rb.appendChild(rf);
   }
@@ -486,8 +537,11 @@ var CORE = (function(){
 
   // ---------- пересчёт и отрисовка состояния ----------
   function update(){
-    var res = C.compute(state.rows, state.rates);
+    var res = C.compute(state.rows, state.rates, state.mode);
     state.res = res;
+    var rubMode = res.mode === 'rub';
+    $('work').classList.toggle('rub-on', rubMode);
+    [].forEach.call($('modeSeg').querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', b.dataset.mode === res.mode); });
     var used = {}, okCount = 0, errRows = [], viaSpaces = 0;
     state.rows.forEach(function(r){
       if (r.kind === 'ok') { used[r.cur] = (used[r.cur] || 0) + 1; okCount++; if (r.viaSpaces) viaSpaces++; }
@@ -505,7 +559,9 @@ var CORE = (function(){
       d.sel.className = 'cur ' + r.cur;
       var txt = miss ? 'нет курса' : usd(o.cents);
       d.wUsd.textContent = txt; d.rUsd.textContent = miss ? '—' : txt;
-      d.wUsd.title = miss ? 'Введите курс ' + r.cur : exact10(o.usd) + ' (точно до 10 знаков)';
+      d.wUsd.title = miss ? 'Нужен курс: ' + o.lack.map(rateName).join(', ') : exact10(o.usd) + ' (точно до 10 знаков)';
+      d.wRub.textContent = o.rub ? usd(C.roundTo(o.rub, 2)) : (rubMode ? 'нет курса' : '');
+      d.wRub.title = o.rub ? exact10(o.rub) + ' ₽ (точно до 10 знаков)' : '';
     });
 
     // выделение
@@ -515,27 +571,29 @@ var CORE = (function(){
     var sa = $('selAll'); sa.checked = okCount > 0 && nSel === okCount; sa.indeterminate = nSel > 0 && nSel < okCount;
 
     // курсы
-    C.CUR.forEach(function(c){
-      var u = rateUi[c], r = state.rates[c];
+    var needCount = { EUR: 0, RUB: 0, EURRUB: 0 };
+    state.rows.forEach(function(r){ if (r.kind === 'ok') C.needs(r.cur, res.mode).forEach(function(k){ needCount[k]++; }); });
+    RATE_KEYS.forEach(function(k){
+      var u = rateUi[k], r = state.rates[k];
+      u.box.hidden = !rateShown(k);
       if (u.inp.value !== r.raw) u.inp.value = r.raw;
-      var rate = res.rates[c], raw = r.raw.trim();
+      var rate = res.rates[k], raw = r.raw.trim(), n = needCount[k];
       u.box.classList.toggle('bad', !!raw && !rate);
-      u.box.classList.toggle('need', !raw && !!used[c]);
+      u.box.classList.toggle('need', !raw && !!n);
       if (rate) {
-        var inv = C.rDiv({ p: 1n, q: 1n }, rate);
-        u.hint.textContent = 'то есть 1 ' + c + ' ≈ ' + C.fmtSig(inv, 7) + ' USD';
+        u.hint.textContent = RATE[k].inv.replace('{v}', C.fmtSig(C.rDiv({ p: 1n, q: 1n }, rate), 7));
       } else if (raw) {
         u.hint.textContent = 'не похоже на положительное число';
       } else {
-        u.hint.textContent = used[c] ? 'нужен курс: ' + used[c] + ' ' + plural(used[c], ['строка', 'строки', 'строк']) + ' в ' + c : '';
+        u.hint.textContent = n ? 'нужен курс: ' + n + ' ' + plural(n, ['строка', 'строки', 'строк']) : '';
       }
     });
 
     // предупреждения
     var al = $('alerts'); al.textContent = '';
-    C.CUR.forEach(function(c){
-      var m = res.by[c].missing; if (!m) return;
-      var why = state.rates[c].raw.trim() ? 'курс ' + c + ' не распознан' : 'нет курса для ' + c;
+    RATE_KEYS.forEach(function(k){
+      var m = res.missingBy[k]; if (!m) return;
+      var why = state.rates[k].raw.trim() ? 'курс «' + rateName(k) + '» не распознан' : 'нет курса «' + rateName(k) + '»';
       al.appendChild(el('div', { cls: 'alert warn', text: '⚠ ' + why + ': ' + m + ' ' + plural(m, ['строка не посчитана', 'строки не посчитаны', 'строк не посчитано']) }));
     });
     if (errRows.length) {
@@ -574,6 +632,7 @@ var CORE = (function(){
   }
   function renderCheck(res, okCount, errCount){
     var box = $('check'); box.textContent = '';
+    box.classList.toggle('k5', res.mode === 'rub');
     // итог: только из неокруглённых сумм строк
     box.appendChild(kpi('main', el('div', { cls: 'k', text: 'Итог из неокруглённых сумм строк' }),
       okCount && res.computed ? usd(res.exactCents) + ' $' : '—',
@@ -581,7 +640,7 @@ var CORE = (function(){
       [res.missing
         ? { text: 'без ' + res.missing + ' ' + plural(res.missing, ['строки', 'строк', 'строк']) + ': нет курса', warn: true }
         : (okCount ? 'точное значение — при наведении' : 'вставьте данные')]));
-    C.CUR.forEach(function(c){
+    if (res.mode === 'rub') renderRubCards(box, res); else C.CUR.forEach(function(c){
       var b = res.by[c], rate = res.rates[c], raw = state.rates[c].raw.trim();
       var val = !b.count ? '—' : (b.missing === b.count ? '—' : usd(C.roundTo(b.usd, 2)) + ' $');
       box.appendChild(kpi(b.count ? '' : 'zero',
@@ -594,6 +653,27 @@ var CORE = (function(){
     box.appendChild(kpi('', el('div', { cls: 'k', text: 'Разобрано строк' }),
       okCount + ' из ' + state.nonEmpty, '',
       ['непустых строк во вводе', errCount ? { text: 'не распознано: ' + errCount, warn: true } : null]));
+  }
+
+  function rateSub(k, needed){
+    var raw = state.rates[k].raw.trim(), ok = !!state.res.rates[k];
+    return raw ? { text: rateText(k) + (ok ? '' : ' — не распознан'), warn: !ok } : { text: 'курс «' + rateName(k) + '» не введён', warn: needed };
+  }
+  function renderRubCards(box, res){
+    var e = res.by.EUR, rb = res.by.RUB, any = e.count + rb.count;
+    box.appendChild(kpi(any ? '' : 'zero', el('div', { cls: 'k', text: 'Итого в рублях' }),
+      !any ? '—' : (res.rubMissing === any ? '—' : usd(C.roundTo(res.exactRub, 2)) + ' ₽'),
+      any && !res.rubMissing ? exact10(res.exactRub) : '',
+      ['без округления, затем ÷ курс доллара', rateSub('RUB', any > 0),
+       res.rubMissing && res.rubMissing < any ? { text: 'без ' + res.rubMissing + ' стр.: нет курса EUR → RUB', warn: true } : null]));
+    box.appendChild(kpi(e.count ? '' : 'zero',
+      el('div', { cls: 'k' }, el('span', { cls: 'pill EUR', text: 'EUR' }), el('span', { text: '→ RUB' })),
+      !e.count || e.rubMissing ? '—' : usd(C.roundTo(e.rub, 2)) + ' ₽', e.count && !e.rubMissing ? exact10(e.rub) : '',
+      [e.count + ' ' + plural(e.count, ['строка', 'строки', 'строк']) + ' · ' + C.fmtDec(e.sum) + ' EUR', rateSub('EURRUB', e.count > 0)]));
+    box.appendChild(kpi(rb.count ? '' : 'zero',
+      el('div', { cls: 'k' }, el('span', { cls: 'pill RUB', text: 'RUB' }), el('span', { text: 'исходно в рублях' })),
+      rb.count ? C.fmtDec(rb.sum) + ' ₽' : '—', '',
+      [rb.count + ' ' + plural(rb.count, ['строка', 'строки', 'строк']) + ' без пересчёта в рубли']));
   }
 
   // ---------- копирование ----------
