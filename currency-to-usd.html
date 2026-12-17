@@ -6,182 +6,183 @@
 <title>EUR / RUB → USD</title>
 <style>
 :root{
-  --bg:#f5f6f8; --card:#fff; --line:#e2e5ea; --line2:#eef0f3; --text:#1c2230; --muted:#6b7280;
-  --eur:#1d5fd1; --eur-bg:#e9f0fd; --rub:#b8461b; --rub-bg:#fdeee6;
-  --warn:#8a5300; --warn-bg:#fff5da; --warn-line:#f3d48a;
-  --err:#b42318; --err-bg:#fdecea; --err-line:#f5b5ae;
-  --ok:#127a3e; --ok-bg:#e7f6ed; --sel:#f0f5ff;
-  --rowh:23px;
+  color-scheme:dark;
+  --bg:#111214; --card:#18191d; --field:#121317; --line:#2a2c33; --line2:#222429; --head:#1d1f24;
+  --text:#e7e8eb; --muted:#8d909a; --dim:#5f626b;
+  --accent:#7d8bff; --accent-h:#909cff; --accent-bg:rgba(125,139,255,.15);
+  --eur:#9aa5ff; --eur-bg:rgba(125,139,255,.16);
+  --rub:#f2994a; --rub-bg:rgba(242,153,74,.16);
+  --warn:#e3b341; --warn-bg:#2b2412; --warn-line:#5c4a17;
+  --err:#ff7b72; --err-bg:#2c1617; --err-line:#5e2a2a;
+  --ok:#3fb950; --sel:#1c2034;
+  --rowh:29px;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
+body{font:13.5px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
 button,input,select,textarea{font:inherit;color:inherit}
+input[type=checkbox]{accent-color:var(--accent)}
 .muted{color:var(--muted)}
 .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-header{display:flex;align-items:baseline;gap:12px;padding:10px 16px 0}
-header h1{font-size:16px;margin:0}
-main{padding:10px 16px 24px;display:flex;flex-direction:column;gap:10px;max-width:1500px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px}
-.card-h{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line2);min-height:36px}
-.card-h b{font-size:13px}
 .spacer{flex:1}
-.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;height:26px;white-space:nowrap}
-.btn:hover:not(:disabled){background:#f3f4f6}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.primary{background:var(--text);color:#fff;border-color:var(--text)}
-.btn.primary:hover:not(:disabled){background:#333b4d}
+
+main{max-width:1260px;margin:0 auto;padding:30px 28px 40px;display:flex;flex-direction:column;gap:16px}
+header h1{font-size:21px;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.pad{padding:16px}
+.lbl{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.foot{font-size:12px;color:var(--muted);margin-top:10px}
+
+.btn{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:0 13px;height:34px;cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){background:#22242a;border-color:#353842}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover:not(:disabled){background:var(--accent-h);border-color:var(--accent-h)}
 .btn.done{background:var(--ok);border-color:var(--ok);color:#fff}
-.btn-link{border:0;background:none;color:var(--muted);cursor:pointer;padding:0;text-decoration:underline}
+select.inp{height:34px;border:1px solid var(--line);border-radius:7px;background:var(--field);padding:0 8px}
 
-.top{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:10px}
-textarea#src{display:block;width:100%;height:150px;resize:vertical;border:0;border-radius:0 0 8px 8px;padding:8px 10px;
-  font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:24;outline:none;white-space:pre;overflow:auto}
-textarea#src:focus{box-shadow:inset 0 0 0 2px #c7d7f5}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.src-head{display:flex;align-items:flex-end;gap:10px;margin-bottom:10px}
+textarea#src{display:block;width:100%;height:236px;resize:vertical;background:var(--field);border:1px solid var(--line);border-radius:8px;
+  padding:10px 12px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:4;outline:none;white-space:pre;overflow:auto}
+textarea#src:focus{border-color:#454a66}
+textarea#src::placeholder{color:var(--dim)}
 
-.rates{padding:6px 10px 8px;display:flex;flex-direction:column;gap:8px}
-.rate{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
-.rate .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;justify-self:start}
-.rate .seg button{border:0;background:#fff;padding:2px 9px;cursor:pointer;font-size:12px;height:24px}
-.rate .seg button+button{border-left:1px solid var(--line)}
-.rate .seg button[aria-pressed="true"]{background:var(--text);color:#fff}
-.rate .formula{grid-column:2;display:flex;align-items:center;gap:6px}
-.rate .formula input{flex:1;min-width:0;height:28px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;
-  font-variant-numeric:tabular-nums;font-size:14px}
-.rate .formula input:focus{outline:none;border-color:#7da2e8;box-shadow:0 0 0 2px #dde7fa}
-.rate.bad input{border-color:var(--err);background:var(--err-bg)}
-.rate.need input{border-color:var(--warn-line);background:var(--warn-bg)}
-.rate .hint{grid-column:2;font-size:11.5px;color:var(--muted);min-height:15px}
+#rates{display:flex;flex-direction:column;gap:18px;margin-top:4px}
+.rate{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px}
+.rate .cur{padding-top:24px}
+.formula{display:flex;align-items:center;gap:8px;height:34px;color:var(--muted);white-space:nowrap}
+.formula input{flex:1;min-width:0;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--field);padding:0 10px;
+  font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);outline:none}
+.formula input:focus{border-color:#454a66}
+.formula input::placeholder{color:var(--dim)}
+.rate .hint{font-size:12px;color:var(--muted);min-height:17px;margin-top:5px}
+.rate.bad input{border-color:var(--err-line);background:var(--err-bg)}
 .rate.bad .hint{color:var(--err)}
+.rate.need input{border-color:var(--warn-line);background:var(--warn-bg)}
 .rate.need .hint{color:var(--warn)}
-.rate .lbl{font-weight:600;white-space:nowrap}
 
-.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 6px;border-radius:4px;line-height:16px}
-.badge.EUR{color:var(--eur);background:var(--eur-bg)}
-.badge.RUB{color:var(--rub);background:var(--rub-bg)}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:5px;line-height:18px}
+.pill.EUR{color:var(--eur);background:var(--eur-bg)}
+.pill.RUB{color:var(--rub);background:var(--rub-bg)}
 
-#alerts{display:flex;flex-direction:column;gap:6px}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#copyNote{font-size:12px;color:var(--muted);text-align:right;max-width:420px}
+#copyNote.warn{color:var(--warn)}
+
+#alerts{display:flex;flex-direction:column;gap:8px}
 #alerts:empty{display:none}
-.alert{border-radius:8px;padding:7px 12px;border:1px solid}
+.alert{border-radius:10px;padding:12px 16px;border:1px solid}
 .alert.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn);font-weight:600}
 .alert.err{background:var(--err-bg);border-color:var(--err-line);color:var(--err)}
-.alert.err ul{margin:3px 0 0;padding-left:18px;font-weight:400}
-.alert.info{background:#eef4ff;border-color:#c9d9f7;color:#284b8a}
+.alert.err b{font-weight:700}
+.alert.err ul{margin:4px 0 0;padding-left:18px;color:#e8b4b0}
+.alert.info{background:var(--card);border-color:var(--line);color:var(--muted)}
 
-.tables{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;align-items:start}
+.tables{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.card-h{display:flex;align-items:center;gap:10px;padding:13px 16px;min-height:52px}
+.card-h b{font-size:15px}
 table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
-thead th{position:sticky;top:0;z-index:2;background:#f9fafb;font-weight:600;font-size:12px;color:#4b5563;text-align:left;
-  padding:0 8px;height:28px;border-bottom:1px solid var(--line)}
+thead th{position:sticky;top:0;z-index:2;background:var(--head);font-weight:600;font-size:12px;color:var(--muted);text-align:left;
+  padding:0 12px;height:34px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 thead th.num{text-align:right}
-tbody td{padding:0 8px;height:var(--rowh);border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tbody td{padding:0 12px;height:var(--rowh);border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 tbody tr:last-child td{border-bottom:0}
+tbody tr:last-child td:first-child{border-bottom-left-radius:10px}
+tbody tr:last-child td:last-child{border-bottom-right-radius:10px}
 td.name{max-width:0}
-td.idx{color:var(--muted);text-align:right;padding-right:4px}
-th.c-chk,td.c-chk{padding:0 0 0 8px;text-align:left}
+td.idx{color:var(--dim);padding-right:4px}
+th.c-chk,td.c-chk{padding:0 0 0 14px}
 td.c-chk input,th.c-chk input{margin:0;vertical-align:middle;cursor:pointer}
-tbody tr td:first-child{box-shadow:inset 3px 0 0 transparent}
-tbody tr.EUR td:first-child{box-shadow:inset 3px 0 0 var(--eur)}
-tbody tr.RUB td:first-child{box-shadow:inset 3px 0 0 var(--rub)}
-tbody tr.RUB{background:#fffaf7}
+tbody tr:hover{background:#1c1e23}
 tbody tr.sel{background:var(--sel)}
-tbody tr.missing,tbody tr.missing.sel{background:var(--warn-bg)}
+tbody tr.RUB td.name{color:#f6c9a3}
+tbody tr.missing,tbody tr.missing:hover{background:var(--warn-bg)}
+tbody tr.missing td.name::before{content:"⚠ ";color:var(--warn)}
 tbody tr.missing td.usd{color:var(--warn);font-weight:600}
-tbody tr.err{background:var(--err-bg);color:var(--err)}
-tbody tr.err td:first-child{box-shadow:inset 3px 0 0 var(--err)}
-tbody tr.empty td{color:var(--muted);text-align:center;height:60px}
-select.cur{width:58px;height:19px;font-size:11.5px;font-weight:700;border:1px solid transparent;border-radius:4px;padding:0 2px;cursor:pointer}
+tbody tr.err,tbody tr.err:hover{background:var(--err-bg);color:var(--err)}
+tbody tr.empty td{color:var(--muted);text-align:center;height:72px}
+select.cur{width:60px;height:22px;font-size:11.5px;font-weight:600;border:1px solid transparent;border-radius:5px;padding:0 3px;cursor:pointer}
 select.cur.EUR{color:var(--eur);background:var(--eur-bg)}
 select.cur.RUB{color:var(--rub);background:var(--rub-bg)}
-select.cur:focus{outline:none;border-color:#7da2e8}
-.bulk{display:flex;align-items:center;gap:6px}
-.bulk select{height:26px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:0 4px}
-#copyNote{font-size:11.5px}
-#copyNote.warn{color:var(--warn)}
-#resTotal{font-variant-numeric:tabular-nums;white-space:nowrap}
+select.cur:focus{outline:none;border-color:#454a66}
+select.cur option{background:var(--card);color:var(--text)}
 
-.check{padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:10px 28px;align-items:start}
-.total-big .lbl{font-size:12px;color:var(--muted)}
-.total-big .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
-.total-big .sub{font-size:12px;color:var(--muted);max-width:260px}
-.cmp{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline}
-.cmp .k{font-size:12px;color:var(--muted)}
-.cmp .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:600;font-size:12px}
-.pill.ok{background:var(--ok-bg);color:var(--ok)}
-.pill.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-line)}
-table.bycur{margin-top:10px;table-layout:auto;width:auto;min-width:560px}
-table.bycur th,table.bycur td{position:static;height:24px;padding:0 12px 0 0;border-bottom:1px solid var(--line2);background:none}
-table.bycur td.r{white-space:nowrap}
-table.bycur tr.zero td{color:#b0b5bd}
-.counter{margin-top:8px;font-size:12px}
+.kpis{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:16px}
+.kpi{padding:16px}
+.kpi .k{font-size:12.5px;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
+.kpi.main .v{font-size:28px;color:#fff}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s.warn{color:var(--warn)}
+.kpi.zero .v{color:var(--dim)}
 
-@media (max-width:980px){
-  .top,.tables,.check{grid-template-columns:minmax(0,1fr)}
+@media (max-width:1000px){
+  .top,.tables{grid-template-columns:minmax(0,1fr)}
+  .kpis{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
 <body>
-<header>
-  <h1>EUR / RUB → USD</h1>
-  <span class="muted">вставьте из Excel или Google Sheets две колонки: название и сумму</span>
-</header>
 <main>
+  <header>
+    <h1>Пересчёт сумм EUR / RUB в доллары</h1>
+    <p>Вставьте из Excel строки «название — сумма», выберите валюту у строк и введите курсы. Получится та же таблица в USD.</p>
+  </header>
+
   <section class="top">
-    <div class="card">
-      <div class="card-h">
-        <b>Данные</b>
-        <span class="muted" id="parseHead"></span>
+    <div class="card pad">
+      <div class="src-head">
+        <span class="lbl" style="margin:0">Данные: название ⇥ сумма</span>
         <span class="spacer"></span>
-        <button class="btn-link" id="clearBtn" type="button">очистить</button>
       </div>
       <textarea id="src" spellcheck="false" autocomplete="off"
         placeholder="VIP Racks&#9;11744,56068&#10;feedora-db2 10.92.1.49&#9;519,25&#10;…"></textarea>
+      <div class="foot" id="parseHead">Строк: 0</div>
     </div>
-    <div class="card">
-      <div class="card-h"><b>Курсы</b><span class="muted">запоминаются в этом браузере</span></div>
-      <div class="rates" id="rates"></div>
+    <div class="card pad">
+      <span class="lbl">Курсы к доллару <span style="color:var(--dim)">· запоминаются в этом браузере</span></span>
+      <div id="rates"></div>
     </div>
   </section>
+
+  <div class="toolbar">
+    <button class="btn" id="clearBtn" type="button">Очистить</button>
+    <select class="inp" id="bulkCur" aria-label="Валюта для выделенных"><option>EUR</option><option>RUB</option></select>
+    <button class="btn" id="bulkApply" type="button" disabled>Применить к выделенным</button>
+    <span class="muted" id="selCount">выделено: 0</span>
+    <span class="spacer"></span>
+    <span id="copyNote"></span>
+    <button class="btn primary" id="copyBtn" type="button" disabled>Скопировать</button>
+  </div>
 
   <div id="alerts" role="status" aria-live="polite"></div>
 
   <section class="tables">
     <div class="card">
-      <div class="card-h">
-        <b>Позиции</b>
-        <span class="muted" id="selCount">выделено: 0</span>
-        <span class="spacer"></span>
-        <div class="bulk">
-          <select id="bulkCur" aria-label="Валюта для выделенных"><option>EUR</option><option>RUB</option></select>
-          <button class="btn" id="bulkApply" type="button" disabled>Применить к выделенным</button>
-        </div>
-      </div>
+      <div class="card-h"><b>Позиции</b><span class="muted">валюта у каждой строки · Shift+клик выделяет диапазон</span></div>
       <table id="work">
-        <colgroup><col style="width:28px"><col style="width:34px"><col><col style="width:118px"><col style="width:76px"><col style="width:96px"></colgroup>
+        <colgroup><col style="width:40px"><col style="width:38px"><col><col style="width:124px"><col style="width:92px"><col style="width:104px"></colgroup>
         <thead><tr>
           <th class="c-chk"><input type="checkbox" id="selAll" aria-label="Выделить все"></th>
-          <th class="num">№</th><th>Название</th><th class="num">Сумма</th><th>Валюта</th><th class="num">USD</th>
+          <th>№</th><th>Позиция</th><th class="num">Сумма</th><th>Валюта</th><th class="num">USD</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <div class="card">
-      <div class="card-h">
-        <b>Результат</b>
-        <span id="resTotal" class="muted"></span>
-        <span class="spacer"></span>
-        <button class="btn primary" id="copyBtn" type="button" disabled>Скопировать</button>
-      </div>
+      <div class="card-h"><b>Результат</b><span class="spacer"></span><span id="resTotal" class="muted num"></span></div>
       <table id="result">
-        <colgroup><col><col style="width:120px"></colgroup>
-        <thead><tr><th>Название</th><th class="num">Сумма в USD</th></tr></thead>
+        <colgroup><col><col style="width:124px"></colgroup>
+        <thead><tr><th>Позиция</th><th class="num">Сумма в USD</th></tr></thead>
         <tbody></tbody>
       </table>
-      <div class="card-h" style="border-top:1px solid var(--line2);border-bottom:0;min-height:0"><span id="copyNote" class="muted"></span></div>
     </div>
   </section>
 
-  <section class="card check" id="check"></section>
+  <section class="kpis" id="check"></section>
 </main>
 
 <script>
@@ -191,7 +192,7 @@ table.bycur tr.zero td{color:#b0b5bd}
 // результаты пересчёта как дроби {p, q} из BigInt. Float не используется нигде.
 var CORE = (function(){
   var CUR = ['EUR', 'RUB'];
-  var DEFAULT_DIR = { EUR: 'cur2usd', RUB: 'usd2cur' };
+  var DEFAULT_DIR = { EUR: 'usd2cur', RUB: 'usd2cur' };
   var ZERO = { p: 0n, q: 1n };
   var DZERO = { n: 0n, s: 0 };
   var pow10 = function(k){ return 10n ** BigInt(k); };
@@ -339,7 +340,8 @@ var CORE = (function(){
     rows: [], nonEmpty: 0,
     overrides: new Map(),   // ключ строки → валюта, выбранная вручную
     selected: new Set(),    // ключи выделенных строк
-    rates: { EUR: { raw: '', dir: 'cur2usd' }, RUB: { raw: '', dir: 'usd2cur' } },
+    // курс всегда задаётся как «1 USD = X валюты»
+    rates: { EUR: { raw: '', dir: 'usd2cur' }, RUB: { raw: '', dir: 'usd2cur' } },
     res: null, anchor: null
   };
 
@@ -361,15 +363,14 @@ var CORE = (function(){
     return forms[2];
   }
   function usd(c){ return C.fmtCents(c); }
+  function exact10(r){ return C.fmtScaled(C.roundTo(r, 10), 10); }
 
   // ---------- курсы ----------
   try {
     var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved) C.CUR.forEach(function(c){
-      if (saved[c]) {
-        if (typeof saved[c].raw === 'string') state.rates[c].raw = saved[c].raw;
-        if (saved[c].dir === 'cur2usd' || saved[c].dir === 'usd2cur') state.rates[c].dir = saved[c].dir;
-      }
+      // курс, сохранённый в старом направлении «1 валюта = X USD», не подставляем: он значит другое
+      if (saved[c] && typeof saved[c].raw === 'string' && saved[c].dir === 'usd2cur') state.rates[c].raw = saved[c].raw;
     });
   } catch (e) {}
   function saveRates(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state.rates)); } catch (e) {} }
@@ -381,22 +382,18 @@ var CORE = (function(){
 
   var rateUi = {};
   C.CUR.forEach(function(c){
-    var b1 = el('button', { type: 'button', text: '1 ' + c + ' = X USD' });
-    var b2 = el('button', { type: 'button', text: '1 USD = X ' + c });
-    var lhs = el('span'), rhs = el('span');
+    var lhs = el('span', { text: '1 USD =' }), rhs = el('span', { text: c });
     var inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', placeholder: 'курс', 'aria-label': 'Курс ' + c });
     var hint = el('div', { cls: 'hint' });
     var box = el('div', { cls: 'rate' },
-      el('span', { cls: 'lbl' }, el('span', { cls: 'badge ' + c, text: c })),
-      el('div', { cls: 'seg', role: 'group', 'aria-label': 'Направление курса ' + c }, b1, b2),
-      el('div', { cls: 'formula' }, lhs, inp, rhs),
-      hint);
+      el('div', { cls: 'cur' }, el('span', { cls: 'pill ' + c, text: c })),
+      el('div', null,
+        el('span', { cls: 'lbl', text: 'Сколько ' + c + ' за 1 доллар' }), el('div', { cls: 'formula' }, lhs, inp, rhs),
+        hint));
     inp.value = state.rates[c].raw;
     inp.addEventListener('input', function(){ state.rates[c].raw = inp.value; saveRates(); update(); });
-    b1.addEventListener('click', function(){ state.rates[c].dir = 'cur2usd'; saveRates(); update(); });
-    b2.addEventListener('click', function(){ state.rates[c].dir = 'usd2cur'; saveRates(); update(); });
     $('rates').appendChild(box);
-    rateUi[c] = { box: box, b1: b1, b2: b2, lhs: lhs, rhs: rhs, inp: inp, hint: hint };
+    rateUi[c] = { box: box, inp: inp, hint: hint };
   });
 
   // ---------- разбор ----------
@@ -432,7 +429,7 @@ var CORE = (function(){
       var n = String(i + 1);
       if (r.kind !== 'ok') {
         wf.appendChild(el('tr', { cls: 'err' },
-          el('td', { cls: 'c-chk' }), el('td', { cls: 'num idx', text: n }),
+          el('td', { cls: 'c-chk' }), el('td', { cls: 'idx', text: n }),
           el('td', { colspan: '4', cls: 'name', title: r.raw, text: 'строка ' + r.line + ': ' + r.reason + ' — ' + r.raw })));
         rf.appendChild(el('tr', { cls: 'err' }, el('td', { cls: 'name', title: r.raw, text: r.name || r.raw }), el('td', { cls: 'num', text: '—' })));
         dom.push(null);
@@ -444,7 +441,7 @@ var CORE = (function(){
       sel.dataset.i = i;
       var wUsd = el('td', { cls: 'num usd' }), rUsd = el('td', { cls: 'num usd' });
       var wtr = el('tr', null,
-        el('td', { cls: 'c-chk' }, chk), el('td', { cls: 'num idx', text: n }),
+        el('td', { cls: 'c-chk' }, chk), el('td', { cls: 'idx', text: n }),
         el('td', { cls: 'name', title: r.name, text: r.name }),
         el('td', { cls: 'num', title: r.amountRaw, text: C.fmtDec(r.amount) }),
         el('td', null, sel), wUsd);
@@ -457,11 +454,7 @@ var CORE = (function(){
 
   $('work').addEventListener('change', function(e){
     var t = e.target;
-    if (t.matches('select.cur')) {
-      var r = state.rows[+t.dataset.i];
-      setCur(r, t.value);
-      update();
-    }
+    if (t.matches('select.cur')) { setCur(state.rows[+t.dataset.i], t.value); update(); }
   });
   $('work').addEventListener('click', function(e){
     var t = e.target;
@@ -512,7 +505,7 @@ var CORE = (function(){
       d.sel.className = 'cur ' + r.cur;
       var txt = miss ? 'нет курса' : usd(o.cents);
       d.wUsd.textContent = txt; d.rUsd.textContent = miss ? '—' : txt;
-      d.wUsd.title = miss ? 'Введите курс ' + r.cur : C.fmtScaled(C.roundTo(o.usd, 10), 10) + ' (точно до 10 знаков)';
+      d.wUsd.title = miss ? 'Введите курс ' + r.cur : exact10(o.usd) + ' (точно до 10 знаков)';
     });
 
     // выделение
@@ -523,17 +516,14 @@ var CORE = (function(){
 
     // курсы
     C.CUR.forEach(function(c){
-      var u = rateUi[c], r = state.rates[c], dir = r.dir;
-      u.b1.setAttribute('aria-pressed', dir === 'cur2usd'); u.b2.setAttribute('aria-pressed', dir === 'usd2cur');
-      u.lhs.textContent = dir === 'cur2usd' ? '1 ' + c + ' =' : '1 USD =';
-      u.rhs.textContent = dir === 'cur2usd' ? 'USD' : c;
+      var u = rateUi[c], r = state.rates[c];
       if (u.inp.value !== r.raw) u.inp.value = r.raw;
       var rate = res.rates[c], raw = r.raw.trim();
       u.box.classList.toggle('bad', !!raw && !rate);
       u.box.classList.toggle('need', !raw && !!used[c]);
       if (rate) {
         var inv = C.rDiv({ p: 1n, q: 1n }, rate);
-        u.hint.textContent = 'обратный курс: ' + (dir === 'cur2usd' ? '1 USD ≈ ' + C.fmtSig(inv, 7) + ' ' + c : '1 ' + c + ' ≈ ' + C.fmtSig(inv, 7) + ' USD');
+        u.hint.textContent = 'то есть 1 ' + c + ' ≈ ' + C.fmtSig(inv, 7) + ' USD';
       } else if (raw) {
         u.hint.textContent = 'не похоже на положительное число';
       } else {
@@ -560,66 +550,51 @@ var CORE = (function(){
         ' нет табуляции, сумма отделена от названия двумя и более пробелами. Проверьте эти строки.' }));
     }
 
-    // шапка ввода
-    $('parseHead').textContent = state.nonEmpty ? 'разобрано ' + okCount + ' из ' + state.nonEmpty : '';
+    // подпись под полем ввода
+    $('parseHead').textContent = 'Строк: ' + state.nonEmpty + ', разобрано: ' + okCount +
+      (okCount ? ' (EUR ' + (used.EUR || 0) + ', RUB ' + (used.RUB || 0) + ')' : '');
 
     // результат и копирование
     var copyBtn = $('copyBtn'), note = $('copyNote');
-    if (!copyBtn.classList.contains('done')) {
-      copyBtn.disabled = okCount === 0 || res.missing > 0;
-    }
-    $('resTotal').textContent = okCount ? 'итого ' + usd(res.centsSum) + ' USD' + (res.missing ? ' (без ' + res.missing + ')' : '') : '';
+    if (!copyBtn.classList.contains('done')) copyBtn.disabled = okCount === 0 || res.missing > 0;
+    $('resTotal').textContent = okCount ? 'итого ' + usd(res.exactCents) + ' USD' + (res.missing ? ' (без ' + res.missing + ')' : '') : '';
     note.className = '';
-    if (!okCount) note.textContent = 'Скопируется таблица «название ⇥ сумма» для вставки в Excel / Google Sheets.';
-    else if (res.missing) { note.textContent = 'Копирование недоступно: введите курс, чтобы посчитать все строки.'; note.className = 'warn'; }
-    else if (errRows.length) { note.textContent = 'Нераспознанные строки скопируются с пустой суммой, чтобы строки не съехали.'; note.className = 'warn'; }
-    else note.textContent = okCount + ' ' + plural(okCount, ['строка', 'строки', 'строк']) + ', сумма с запятой, без $ и пробелов. Итог в копию не входит.';
+    if (!okCount) note.textContent = '';
+    else if (res.missing) { note.textContent = 'Введите курс, чтобы посчитать все строки'; note.className = 'warn'; }
+    else if (errRows.length) { note.textContent = 'Нераспознанные строки скопируются с пустой суммой'; note.className = 'warn'; }
+    else note.textContent = okCount + ' ' + plural(okCount, ['строка', 'строки', 'строк']) + ' «название ⇥ сумма», без итога';
 
-    renderCheck(res, okCount, used);
+    renderCheck(res, okCount, errRows.length);
   }
 
-  function renderCheck(res, okCount, used){
+  function kpi(cls, label, value, title, subs){
+    var box = el('div', { cls: 'card kpi ' + cls }, label, el('div', { cls: 'v', text: value, title: title || '' }));
+    subs.forEach(function(s){ if (s) box.appendChild(el('div', { cls: 's' + (s.warn ? ' warn' : ''), text: s.text || s })); });
+    return box;
+  }
+  function renderCheck(res, okCount, errCount){
     var box = $('check'); box.textContent = '';
-    var diff = res.centsSum - res.exactCents;
-    var big = el('div', { cls: 'total-big' },
-      el('div', { cls: 'lbl', text: 'Итого, USD' }),
-      el('div', { cls: 'v', text: okCount ? usd(res.centsSum) : '—' }),
-      el('div', { cls: 'sub', text: res.missing
-        ? 'без ' + res.missing + ' ' + plural(res.missing, ['строки', 'строк', 'строк']) + ' без курса'
-        : 'сумма округлённых строк: столько даст СУММ() после вставки' }));
-
-    var cmp = el('div', { cls: 'cmp' },
-      el('div', null, el('div', { cls: 'k', text: 'итог из неокруглённых сумм строк' }),
-        el('div', { cls: 'v', title: okCount ? C.fmtScaled(C.roundTo(res.exact, 10), 10) : '', text: okCount ? usd(res.exactCents) : '—' })),
-      el('div', null, el('div', { cls: 'k', text: 'сумма округлённых строк (копия)' }),
-        el('div', { cls: 'v', text: okCount ? usd(res.centsSum) : '—' })),
-      el('div', null, el('div', { cls: 'k', text: 'расхождение' }),
-        okCount && res.computed
-          ? (diff === 0n
-              ? el('span', { cls: 'pill ok', text: 'совпадают ✓' })
-              : el('span', { cls: 'pill warn', text: (diff > 0n ? '+' : '') + usd(diff) + ' USD · ' + absBig(diff) + ' ' + plural(Number(absBig(diff) % 100n), ['цент', 'цента', 'центов']) + ' из-за округления строк' }))
-          : el('span', { cls: 'muted', text: '—' })));
-
-    var tb = el('tbody');
+    // итог: только из неокруглённых сумм строк
+    box.appendChild(kpi('main', el('div', { cls: 'k', text: 'Итог из неокруглённых сумм строк' }),
+      okCount && res.computed ? usd(res.exactCents) + ' $' : '—',
+      okCount && res.computed ? exact10(res.exact) : '',
+      [res.missing
+        ? { text: 'без ' + res.missing + ' ' + plural(res.missing, ['строки', 'строк', 'строк']) + ': нет курса', warn: true }
+        : (okCount ? 'точное значение — при наведении' : 'вставьте данные')]));
     C.CUR.forEach(function(c){
-      var b = res.by[c], rate = res.rates[c];
-      tb.appendChild(el('tr', { cls: b.count ? '' : 'zero' },
-        el('td', null, el('span', { cls: 'badge ' + c, text: c })),
-        el('td', { cls: 'num', text: String(b.count) }),
-        el('td', { cls: 'num', text: C.fmtDec(b.sum) + ' ' + c }),
-        el('td', { cls: 'r', text: state.rates[c].raw.trim() ? rateText(c) + (rate ? '' : ' (не распознан)') : 'не введён' }),
-        el('td', { cls: 'num', title: b.missing || !b.count ? '' : C.fmtScaled(C.roundTo(b.usd, 10), 10),
-          text: b.missing ? (b.missing === b.count ? '—' : 'без ' + b.missing + ' стр.') : usd(C.roundTo(b.usd, 2)) + ' USD' })));
+      var b = res.by[c], rate = res.rates[c], raw = state.rates[c].raw.trim();
+      var val = !b.count ? '—' : (b.missing === b.count ? '—' : usd(C.roundTo(b.usd, 2)) + ' $');
+      box.appendChild(kpi(b.count ? '' : 'zero',
+        el('div', { cls: 'k' }, el('span', { cls: 'pill ' + c, text: c }), el('span', { text: '→ USD' })),
+        val, b.count && !b.missing ? exact10(b.usd) : '',
+        [b.count + ' ' + plural(b.count, ['строка', 'строки', 'строк']) + ' · ' + C.fmtDec(b.sum) + ' ' + c,
+         raw ? { text: rateText(c) + (rate ? '' : ' — не распознан'), warn: !rate } : { text: 'курс не введён', warn: !!b.count },
+         b.missing && b.missing < b.count ? { text: 'без ' + b.missing + ' стр. без курса', warn: true } : null]));
     });
-    var by = el('table', { cls: 'bycur' },
-      el('thead', null, el('tr', null, el('th', { text: 'Валюта' }), el('th', { cls: 'num', text: 'Строк' }),
-        el('th', { cls: 'num', text: 'Сумма в валюте' }), el('th', { text: 'Курс (как введён)' }), el('th', { cls: 'num', text: 'В USD' }))), tb);
-
-    var cnt = el('div', { cls: 'counter muted', text: 'Разобрано строк: ' + okCount + ' из ' + state.nonEmpty + ' непустых' });
-    box.appendChild(big);
-    box.appendChild(el('div', null, cmp, by, cnt));
+    box.appendChild(kpi('', el('div', { cls: 'k', text: 'Разобрано строк' }),
+      okCount + ' из ' + state.nonEmpty, '',
+      ['непустых строк во вводе', errCount ? { text: 'не распознано: ' + errCount, warn: true } : null]));
   }
-  function absBig(v){ return v < 0n ? -v : v; }
 
   // ---------- копирование ----------
   $('copyBtn').addEventListener('click', function(){
