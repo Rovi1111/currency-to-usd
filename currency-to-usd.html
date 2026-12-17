@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EUR / RUB → USD</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --line:#e2e5ea; --line2:#eef0f3; --text:#1c2230; --muted:#6b7280;
+  --eur:#1d5fd1; --eur-bg:#e9f0fd; --rub:#b8461b; --rub-bg:#fdeee6;
+  --warn:#8a5300; --warn-bg:#fff5da; --warn-line:#f3d48a;
+  --err:#b42318; --err-bg:#fdecea; --err-line:#f5b5ae;
+  --ok:#127a3e; --ok-bg:#e7f6ed; --sel:#f0f5ff;
+  --rowh:23px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+header{display:flex;align-items:baseline;gap:12px;padding:10px 16px 0}
+header h1{font-size:16px;margin:0}
+main{padding:10px 16px 24px;display:flex;flex-direction:column;gap:10px;max-width:1500px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px}
+.card-h{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line2);min-height:36px}
+.card-h b{font-size:13px}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 10px;cursor:pointer;height:26px;white-space:nowrap}
+.btn:hover:not(:disabled){background:#f3f4f6}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--text);color:#fff;border-color:var(--text)}
+.btn.primary:hover:not(:disabled){background:#333b4d}
+.btn.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn-link{border:0;background:none;color:var(--muted);cursor:pointer;padding:0;text-decoration:underline}
+
+.top{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:10px}
+textarea#src{display:block;width:100%;height:150px;resize:vertical;border:0;border-radius:0 0 8px 8px;padding:8px 10px;
+  font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:24;outline:none;white-space:pre;overflow:auto}
+textarea#src:focus{box-shadow:inset 0 0 0 2px #c7d7f5}
+
+.rates{padding:6px 10px 8px;display:flex;flex-direction:column;gap:8px}
+.rate{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
+.rate .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;justify-self:start}
+.rate .seg button{border:0;background:#fff;padding:2px 9px;cursor:pointer;font-size:12px;height:24px}
+.rate .seg button+button{border-left:1px solid var(--line)}
+.rate .seg button[aria-pressed="true"]{background:var(--text);color:#fff}
+.rate .formula{grid-column:2;display:flex;align-items:center;gap:6px}
+.rate .formula input{flex:1;min-width:0;height:28px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;
+  font-variant-numeric:tabular-nums;font-size:14px}
+.rate .formula input:focus{outline:none;border-color:#7da2e8;box-shadow:0 0 0 2px #dde7fa}
+.rate.bad input{border-color:var(--err);background:var(--err-bg)}
+.rate.need input{border-color:var(--warn-line);background:var(--warn-bg)}
+.rate .hint{grid-column:2;font-size:11.5px;color:var(--muted);min-height:15px}
+.rate.bad .hint{color:var(--err)}
+.rate.need .hint{color:var(--warn)}
+.rate .lbl{font-weight:600;white-space:nowrap}
+
+.badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.02em;padding:1px 6px;border-radius:4px;line-height:16px}
+.badge.EUR{color:var(--eur);background:var(--eur-bg)}
+.badge.RUB{color:var(--rub);background:var(--rub-bg)}
+
+#alerts{display:flex;flex-direction:column;gap:6px}
+#alerts:empty{display:none}
+.alert{border-radius:8px;padding:7px 12px;border:1px solid}
+.alert.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn);font-weight:600}
+.alert.err{background:var(--err-bg);border-color:var(--err-line);color:var(--err)}
+.alert.err ul{margin:3px 0 0;padding-left:18px;font-weight:400}
+.alert.info{background:#eef4ff;border-color:#c9d9f7;color:#284b8a}
+
+.tables{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;align-items:start}
+table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+thead th{position:sticky;top:0;z-index:2;background:#f9fafb;font-weight:600;font-size:12px;color:#4b5563;text-align:left;
+  padding:0 8px;height:28px;border-bottom:1px solid var(--line)}
+thead th.num{text-align:right}
+tbody td{padding:0 8px;height:var(--rowh);border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tbody tr:last-child td{border-bottom:0}
+td.name{max-width:0}
+td.idx{color:var(--muted);text-align:right;padding-right:4px}
+th.c-chk,td.c-chk{padding:0 0 0 8px;text-align:left}
+td.c-chk input,th.c-chk input{margin:0;vertical-align:middle;cursor:pointer}
+tbody tr td:first-child{box-shadow:inset 3px 0 0 transparent}
+tbody tr.EUR td:first-child{box-shadow:inset 3px 0 0 var(--eur)}
+tbody tr.RUB td:first-child{box-shadow:inset 3px 0 0 var(--rub)}
+tbody tr.RUB{background:#fffaf7}
+tbody tr.sel{background:var(--sel)}
+tbody tr.missing,tbody tr.missing.sel{background:var(--warn-bg)}
+tbody tr.missing td.usd{color:var(--warn);font-weight:600}
+tbody tr.err{background:var(--err-bg);color:var(--err)}
+tbody tr.err td:first-child{box-shadow:inset 3px 0 0 var(--err)}
+tbody tr.empty td{color:var(--muted);text-align:center;height:60px}
+select.cur{width:58px;height:19px;font-size:11.5px;font-weight:700;border:1px solid transparent;border-radius:4px;padding:0 2px;cursor:pointer}
+select.cur.EUR{color:var(--eur);background:var(--eur-bg)}
+select.cur.RUB{color:var(--rub);background:var(--rub-bg)}
+select.cur:focus{outline:none;border-color:#7da2e8}
+.bulk{display:flex;align-items:center;gap:6px}
+.bulk select{height:26px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:0 4px}
+#copyNote{font-size:11.5px}
+#copyNote.warn{color:var(--warn)}
+#resTotal{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.check{padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:10px 28px;align-items:start}
+.total-big .lbl{font-size:12px;color:var(--muted)}
+.total-big .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.total-big .sub{font-size:12px;color:var(--muted);max-width:260px}
+.cmp{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline}
+.cmp .k{font-size:12px;color:var(--muted)}
+.cmp .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:600;font-size:12px}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-line)}
+table.bycur{margin-top:10px;table-layout:auto;width:auto;min-width:560px}
+table.bycur th,table.bycur td{position:static;height:24px;padding:0 12px 0 0;border-bottom:1px solid var(--line2);background:none}
+table.bycur td.r{white-space:nowrap}
+table.bycur tr.zero td{color:#b0b5bd}
+.counter{margin-top:8px;font-size:12px}
+
+@media (max-width:980px){
+  .top,.tables,.check{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>EUR / RUB → USD</h1>
+  <span class="muted">вставьте из Excel или Google Sheets две колонки: название и сумму</span>
+</header>
+<main>
+  <section class="top">
+    <div class="card">
+      <div class="card-h">
+        <b>Данные</b>
+        <span class="muted" id="parseHead"></span>
+        <span class="spacer"></span>
+        <button class="btn-link" id="clearBtn" type="button">очистить</button>
+      </div>
+      <textarea id="src" spellcheck="false" autocomplete="off"
+        placeholder="VIP Racks&#9;11744,56068&#10;feedora-db2 10.92.1.49&#9;519,25&#10;…"></textarea>
+    </div>
+    <div class="card">
+      <div class="card-h"><b>Курсы</b><span class="muted">запоминаются в этом браузере</span></div>
+      <div class="rates" id="rates"></div>
+    </div>
+  </section>
+
+  <div id="alerts" role="status" aria-live="polite"></div>
+
+  <section class="tables">
+    <div class="card">
+      <div class="card-h">
+        <b>Позиции</b>
+        <span class="muted" id="selCount">выделено: 0</span>
+        <span class="spacer"></span>
+        <div class="bulk">
+          <select id="bulkCur" aria-label="Валюта для выделенных"><option>EUR</option><option>RUB</option></select>
+          <button class="btn" id="bulkApply" type="button" disabled>Применить к выделенным</button>
+        </div>
+      </div>
+      <table id="work">
+        <colgroup><col style="width:28px"><col style="width:34px"><col><col style="width:118px"><col style="width:76px"><col style="width:96px"></colgroup>
+        <thead><tr>
+          <th class="c-chk"><input type="checkbox" id="selAll" aria-label="Выделить все"></th>
+          <th class="num">№</th><th>Название</th><th class="num">Сумма</th><th>Валюта</th><th class="num">USD</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <b>Результат</b>
+        <span id="resTotal" class="muted"></span>
+        <span class="spacer"></span>
+        <button class="btn primary" id="copyBtn" type="button" disabled>Скопировать</button>
+      </div>
+      <table id="result">
+        <colgroup><col><col style="width:120px"></colgroup>
+        <thead><tr><th>Название</th><th class="num">Сумма в USD</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="card-h" style="border-top:1px solid var(--line2);border-bottom:0;min-height:0"><span id="copyNote" class="muted"></span></div>
+    </div>
+  </section>
+
+  <section class="card check" id="check"></section>
+</main>
+
+<script>
+'use strict';
+// ===================== CORE:BEGIN (чистая логика, без DOM) =====================
+// Числа хранятся точно: десятичные как {n: BigInt, s: шкала} (значение = n / 10^s),
+// результаты пересчёта как дроби {p, q} из BigInt. Float не используется нигде.
+var CORE = (function(){
+  var CUR = ['EUR', 'RUB'];
+  var DEFAULT_DIR = { EUR: 'cur2usd', RUB: 'usd2cur' };
+  var ZERO = { p: 0n, q: 1n };
+  var DZERO = { n: 0n, s: 0 };
+  var pow10 = function(k){ return 10n ** BigInt(k); };
+
+  // "1 234,56" / "519.25" / "11744,56068" / "-3" → {n, s}; иначе null
+  function parseDecimal(str){
+    var t = String(str == null ? '' : str)
+      .replace(/[\s    ​]/g, '')
+      .replace(/−/g, '-');
+    var m = /^([+-]?)(\d*)(?:[.,](\d*))?$/.exec(t);
+    if (!m) return null;
+    var ip = m[2], fp = m[3] || '';
+    if (!ip && !fp) return null;
+    var n = BigInt((ip || '0') + fp);
+    if (m[1] === '-') n = -n;
+    return { n: n, s: fp.length };
+  }
+  function decAdd(a, b){
+    var s = Math.max(a.s, b.s);
+    return { n: a.n * pow10(s - a.s) + b.n * pow10(s - b.s), s: s };
+  }
+
+  function gcd(a, b){ if (a < 0n) a = -a; if (b < 0n) b = -b; while (b) { var t = a % b; a = b; b = t; } return a; }
+  function rat(p, q){ if (q < 0n) { p = -p; q = -q; } var g = gcd(p, q); return g > 1n ? { p: p / g, q: q / g } : { p: p, q: q }; }
+  function decToRat(d){ return rat(d.n, pow10(d.s)); }
+  function rAdd(a, b){ return rat(a.p * b.q + b.p * a.q, a.q * b.q); }
+  function rMul(a, b){ return rat(a.p * b.p, a.q * b.q); }
+  function rDiv(a, b){ return rat(a.p * b.q, a.q * b.p); }
+
+  // Округление дроби до k знаков, half-up (от нуля). Возвращает BigInt = значение * 10^k.
+  function roundTo(r, k){
+    var neg = r.p < 0n, a = neg ? -r.p : r.p, m = a * pow10(k);
+    var c = m / r.q;
+    if ((m % r.q) * 2n >= r.q) c += 1n;
+    return neg ? -c : c;
+  }
+  // Форматирование целого со шкалой k. group: разделитель тысяч ('' — без него).
+  function fmtScaled(v, k, group){
+    if (group === undefined) group = ' ';
+    var neg = v < 0n, s = (neg ? -v : v).toString();
+    if (s.length <= k) s = '0'.repeat(k - s.length + 1) + s;
+    var ip = s.slice(0, s.length - k), fp = k ? s.slice(s.length - k) : '';
+    if (group) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+    return (neg ? '-' : '') + ip + (k ? ',' + fp : '');
+  }
+  function fmtCents(c, group){ return fmtScaled(c, 2, group); }
+  function fmtDec(d){ return fmtScaled(d.n, d.s); }
+  // Значимые цифры (для подсказки об обратном курсе)
+  function fmtSig(r, sig){
+    var lim = pow10(sig - 1);
+    for (var k = 0; k <= 40; k++) {
+      var v = roundTo(r, k);
+      if ((v < 0n ? -v : v) >= lim) return fmtScaled(v, k);
+    }
+    return fmtScaled(roundTo(r, 40), 40);
+  }
+
+  // Разбор вставленного текста
+  function parseInput(text){
+    var lines = String(text).split(/\r\n|\r|\n/);
+    var rows = [], nonEmpty = 0;
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].replace(/[\s ]+$/, '');
+      if (!line.trim()) continue;
+      nonEmpty++;
+      var name = '', amt = undefined, viaSpaces = false;
+      var cut = line.lastIndexOf('\t');
+      if (cut >= 0) {
+        name = line.slice(0, cut); amt = line.slice(cut + 1);
+      } else {
+        // запасной вариант: если табы при копировании превратились в пробелы — берём последний промежуток из 2+ пробелов
+        var re = /[  ]{2,}/g, m, last = null;
+        while ((m = re.exec(line))) last = m;
+        if (last) { name = line.slice(0, last.index); amt = line.slice(last.index + last[0].length); viaSpaces = true; }
+      }
+      if (amt === undefined) {
+        rows.push({ kind: 'err', line: i + 1, raw: line, name: line.trim(), reason: 'нет табуляции между названием и суммой' });
+        continue;
+      }
+      var d = parseDecimal(amt);
+      if (!d) {
+        rows.push({ kind: 'err', line: i + 1, raw: line, name: name.trim(), reason: 'сумма не распознана: «' + amt.trim() + '»' });
+        continue;
+      }
+      rows.push({ kind: 'ok', line: i + 1, name: name.trim(), amountRaw: amt.trim(), amount: d, viaSpaces: viaSpaces });
+    }
+    return { rows: rows, nonEmpty: nonEmpty };
+  }
+  function defaultCur(name){ return /vip/i.test(name) ? 'RUB' : 'EUR'; }
+
+  function parseRate(raw){
+    var d = parseDecimal(raw);
+    if (!d || d.n <= 0n) return null;
+    return decToRat(d);
+  }
+  function toUsd(amountRat, rate, dir){
+    return dir === 'usd2cur' ? rDiv(amountRat, rate) : rMul(amountRat, rate);
+  }
+
+  // rows: [{kind, cur, amount}], rates: {EUR:{raw, dir}, RUB:{raw, dir}}
+  function compute(rows, rates){
+    var rr = {}, by = {};
+    CUR.forEach(function(c){
+      rr[c] = parseRate(rates[c].raw);
+      by[c] = { count: 0, sum: DZERO, usd: ZERO, usdCents: 0n, missing: 0 };
+    });
+    var exact = ZERO, centsSum = 0n, missing = 0, computed = 0;
+    var out = rows.map(function(row){
+      if (row.kind !== 'ok') return null;
+      var b = by[row.cur];
+      b.count++; b.sum = decAdd(b.sum, row.amount);
+      var rate = rr[row.cur];
+      if (!rate) { b.missing++; missing++; return { usd: null, cents: null }; }
+      var usd = toUsd(decToRat(row.amount), rate, rates[row.cur].dir);
+      var cents = roundTo(usd, 2);
+      b.usd = rAdd(b.usd, usd); b.usdCents += cents;
+      exact = rAdd(exact, usd); centsSum += cents; computed++;
+      return { usd: usd, cents: cents };
+    });
+    return { out: out, by: by, rates: rr, exact: exact, exactCents: roundTo(exact, 2),
+             centsSum: centsSum, missing: missing, computed: computed };
+  }
+
+  // TSV для буфера: название \t сумма (запятая, без $ и разделителей тысяч)
+  function buildTsv(rows, res){
+    return rows.map(function(r, i){
+      var name = String(r.name).replace(/[\t\r\n]+/g, ' ');
+      if (r.kind !== 'ok' || !res.out[i] || res.out[i].cents === null) return name + '\t';
+      return name + '\t' + fmtCents(res.out[i].cents, '');
+    }).join('\n');
+  }
+
+  return { CUR: CUR, DEFAULT_DIR: DEFAULT_DIR, parseDecimal: parseDecimal, parseInput: parseInput, defaultCur: defaultCur,
+           parseRate: parseRate, compute: compute, buildTsv: buildTsv, roundTo: roundTo, rDiv: rDiv, ZERO: ZERO,
+           fmtScaled: fmtScaled, fmtCents: fmtCents, fmtDec: fmtDec, fmtSig: fmtSig };
+})();
+// ===================== CORE:END =====================
+
+(function(){
+  var C = CORE;
+  var STORE_KEY = 'currencyToUsd.rates.v1';
+  var $ = function(id){ return document.getElementById(id); };
+
+  var state = {
+    rows: [], nonEmpty: 0,
+    overrides: new Map(),   // ключ строки → валюта, выбранная вручную
+    selected: new Set(),    // ключи выделенных строк
+    rates: { EUR: { raw: '', dir: 'cur2usd' }, RUB: { raw: '', dir: 'usd2cur' } },
+    res: null, anchor: null
+  };
+
+  function el(tag, props){
+    var e = document.createElement(tag);
+    if (props) for (var k in props) {
+      if (k === 'text') e.textContent = props[k];
+      else if (k === 'cls') e.className = props[k];
+      else e.setAttribute(k, props[k]);
+    }
+    for (var i = 2; i < arguments.length; i++) if (arguments[i] != null) e.appendChild(arguments[i]);
+    return e;
+  }
+  function plural(n, forms){
+    var a = Math.abs(n) % 100, b = a % 10;
+    if (a > 10 && a < 20) return forms[2];
+    if (b > 1 && b < 5) return forms[1];
+    if (b === 1) return forms[0];
+    return forms[2];
+  }
+  function usd(c){ return C.fmtCents(c); }
+
+  // ---------- курсы ----------
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved) C.CUR.forEach(function(c){
+      if (saved[c]) {
+        if (typeof saved[c].raw === 'string') state.rates[c].raw = saved[c].raw;
+        if (saved[c].dir === 'cur2usd' || saved[c].dir === 'usd2cur') state.rates[c].dir = saved[c].dir;
+      }
+    });
+  } catch (e) {}
+  function saveRates(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state.rates)); } catch (e) {} }
+
+  function rateText(c){
+    var r = state.rates[c], v = r.raw.trim();
+    return r.dir === 'cur2usd' ? '1 ' + c + ' = ' + v + ' USD' : '1 USD = ' + v + ' ' + c;
+  }
+
+  var rateUi = {};
+  C.CUR.forEach(function(c){
+    var b1 = el('button', { type: 'button', text: '1 ' + c + ' = X USD' });
+    var b2 = el('button', { type: 'button', text: '1 USD = X ' + c });
+    var lhs = el('span'), rhs = el('span');
+    var inp = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', placeholder: 'курс', 'aria-label': 'Курс ' + c });
+    var hint = el('div', { cls: 'hint' });
+    var box = el('div', { cls: 'rate' },
+      el('span', { cls: 'lbl' }, el('span', { cls: 'badge ' + c, text: c })),
+      el('div', { cls: 'seg', role: 'group', 'aria-label': 'Направление курса ' + c }, b1, b2),
+      el('div', { cls: 'formula' }, lhs, inp, rhs),
+      hint);
+    inp.value = state.rates[c].raw;
+    inp.addEventListener('input', function(){ state.rates[c].raw = inp.value; saveRates(); update(); });
+    b1.addEventListener('click', function(){ state.rates[c].dir = 'cur2usd'; saveRates(); update(); });
+    b2.addEventListener('click', function(){ state.rates[c].dir = 'usd2cur'; saveRates(); update(); });
+    $('rates').appendChild(box);
+    rateUi[c] = { box: box, b1: b1, b2: b2, lhs: lhs, rhs: rhs, inp: inp, hint: hint };
+  });
+
+  // ---------- разбор ----------
+  function keyOf(r, occ){ return r.name + '\u0000' + r.amountRaw + '\u0000' + occ; }
+  function reparse(){
+    var p = C.parseInput($('src').value);
+    var seen = new Map(), keys = new Set();
+    p.rows.forEach(function(r){
+      if (r.kind !== 'ok') return;
+      var base = r.name + '\u0000' + r.amountRaw, occ = (seen.get(base) || 0) + 1;
+      seen.set(base, occ);
+      r.key = keyOf(r, occ); keys.add(r.key);
+      r.cur = state.overrides.get(r.key) || C.defaultCur(r.name);
+    });
+    state.selected.forEach(function(k){ if (!keys.has(k)) state.selected.delete(k); });
+    state.rows = p.rows; state.nonEmpty = p.nonEmpty; state.anchor = null;
+    renderTables();
+    update();
+  }
+
+  // ---------- таблицы ----------
+  var dom = []; // по индексу строки: элементы, которые обновляются при пересчёте
+  function renderTables(){
+    var wb = $('work').tBodies[0], rb = $('result').tBodies[0];
+    wb.textContent = ''; rb.textContent = ''; dom = [];
+    if (!state.rows.length) {
+      wb.appendChild(el('tr', { cls: 'empty' }, el('td', { colspan: '6', text: 'Вставьте данные в поле выше: название, Tab, сумма' })));
+      rb.appendChild(el('tr', { cls: 'empty' }, el('td', { colspan: '2', text: '—' })));
+      return;
+    }
+    var wf = document.createDocumentFragment(), rf = document.createDocumentFragment();
+    state.rows.forEach(function(r, i){
+      var n = String(i + 1);
+      if (r.kind !== 'ok') {
+        wf.appendChild(el('tr', { cls: 'err' },
+          el('td', { cls: 'c-chk' }), el('td', { cls: 'num idx', text: n }),
+          el('td', { colspan: '4', cls: 'name', title: r.raw, text: 'строка ' + r.line + ': ' + r.reason + ' — ' + r.raw })));
+        rf.appendChild(el('tr', { cls: 'err' }, el('td', { cls: 'name', title: r.raw, text: r.name || r.raw }), el('td', { cls: 'num', text: '—' })));
+        dom.push(null);
+        return;
+      }
+      var chk = el('input', { type: 'checkbox', 'aria-label': 'Выделить строку ' + n });
+      chk.dataset.i = i;
+      var sel = el('select', { cls: 'cur', 'aria-label': 'Валюта строки ' + n }, el('option', { text: 'EUR' }), el('option', { text: 'RUB' }));
+      sel.dataset.i = i;
+      var wUsd = el('td', { cls: 'num usd' }), rUsd = el('td', { cls: 'num usd' });
+      var wtr = el('tr', null,
+        el('td', { cls: 'c-chk' }, chk), el('td', { cls: 'num idx', text: n }),
+        el('td', { cls: 'name', title: r.name, text: r.name }),
+        el('td', { cls: 'num', title: r.amountRaw, text: C.fmtDec(r.amount) }),
+        el('td', null, sel), wUsd);
+      var rtr = el('tr', null, el('td', { cls: 'name', title: r.name, text: r.name }), rUsd);
+      wf.appendChild(wtr); rf.appendChild(rtr);
+      dom.push({ wtr: wtr, rtr: rtr, chk: chk, sel: sel, wUsd: wUsd, rUsd: rUsd });
+    });
+    wb.appendChild(wf); rb.appendChild(rf);
+  }
+
+  $('work').addEventListener('change', function(e){
+    var t = e.target;
+    if (t.matches('select.cur')) {
+      var r = state.rows[+t.dataset.i];
+      setCur(r, t.value);
+      update();
+    }
+  });
+  $('work').addEventListener('click', function(e){
+    var t = e.target;
+    if (!t.matches('tbody input[type=checkbox]')) return;
+    var i = +t.dataset.i, on = t.checked;
+    if (e.shiftKey && state.anchor !== null) {
+      var a = Math.min(state.anchor, i), b = Math.max(state.anchor, i);
+      for (var j = a; j <= b; j++) { var r = state.rows[j]; if (r.kind === 'ok') on ? state.selected.add(r.key) : state.selected.delete(r.key); }
+    } else {
+      var r0 = state.rows[i]; on ? state.selected.add(r0.key) : state.selected.delete(r0.key);
+    }
+    state.anchor = i;
+    update();
+  });
+  $('selAll').addEventListener('change', function(e){
+    var on = e.target.checked;
+    state.rows.forEach(function(r){ if (r.kind === 'ok') on ? state.selected.add(r.key) : state.selected.delete(r.key); });
+    update();
+  });
+  $('bulkApply').addEventListener('click', function(){
+    var c = $('bulkCur').value;
+    state.rows.forEach(function(r){ if (r.kind === 'ok' && state.selected.has(r.key)) setCur(r, c); });
+    update();
+  });
+  function setCur(r, c){
+    r.cur = c;
+    if (c === C.defaultCur(r.name)) state.overrides.delete(r.key); else state.overrides.set(r.key, c);
+  }
+
+  // ---------- пересчёт и отрисовка состояния ----------
+  function update(){
+    var res = C.compute(state.rows, state.rates);
+    state.res = res;
+    var used = {}, okCount = 0, errRows = [], viaSpaces = 0;
+    state.rows.forEach(function(r){
+      if (r.kind === 'ok') { used[r.cur] = (used[r.cur] || 0) + 1; okCount++; if (r.viaSpaces) viaSpaces++; }
+      else errRows.push(r);
+    });
+
+    // строки
+    state.rows.forEach(function(r, i){
+      var d = dom[i]; if (!d) return;
+      var o = res.out[i], miss = o.cents === null, isSel = state.selected.has(r.key);
+      var cls = r.cur + (miss ? ' missing' : '');
+      d.wtr.className = cls + (isSel ? ' sel' : ''); d.rtr.className = cls;
+      d.chk.checked = isSel;
+      if (d.sel.value !== r.cur) d.sel.value = r.cur;
+      d.sel.className = 'cur ' + r.cur;
+      var txt = miss ? 'нет курса' : usd(o.cents);
+      d.wUsd.textContent = txt; d.rUsd.textContent = miss ? '—' : txt;
+      d.wUsd.title = miss ? 'Введите курс ' + r.cur : C.fmtScaled(C.roundTo(o.usd, 10), 10) + ' (точно до 10 знаков)';
+    });
+
+    // выделение
+    var nSel = 0; state.rows.forEach(function(r){ if (r.kind === 'ok' && state.selected.has(r.key)) nSel++; });
+    $('selCount').textContent = 'выделено: ' + nSel;
+    $('bulkApply').disabled = nSel === 0;
+    var sa = $('selAll'); sa.checked = okCount > 0 && nSel === okCount; sa.indeterminate = nSel > 0 && nSel < okCount;
+
+    // курсы
+    C.CUR.forEach(function(c){
+      var u = rateUi[c], r = state.rates[c], dir = r.dir;
+      u.b1.setAttribute('aria-pressed', dir === 'cur2usd'); u.b2.setAttribute('aria-pressed', dir === 'usd2cur');
+      u.lhs.textContent = dir === 'cur2usd' ? '1 ' + c + ' =' : '1 USD =';
+      u.rhs.textContent = dir === 'cur2usd' ? 'USD' : c;
+      if (u.inp.value !== r.raw) u.inp.value = r.raw;
+      var rate = res.rates[c], raw = r.raw.trim();
+      u.box.classList.toggle('bad', !!raw && !rate);
+      u.box.classList.toggle('need', !raw && !!used[c]);
+      if (rate) {
+        var inv = C.rDiv({ p: 1n, q: 1n }, rate);
+        u.hint.textContent = 'обратный курс: ' + (dir === 'cur2usd' ? '1 USD ≈ ' + C.fmtSig(inv, 7) + ' ' + c : '1 ' + c + ' ≈ ' + C.fmtSig(inv, 7) + ' USD');
+      } else if (raw) {
+        u.hint.textContent = 'не похоже на положительное число';
+      } else {
+        u.hint.textContent = used[c] ? 'нужен курс: ' + used[c] + ' ' + plural(used[c], ['строка', 'строки', 'строк']) + ' в ' + c : '';
+      }
+    });
+
+    // предупреждения
+    var al = $('alerts'); al.textContent = '';
+    C.CUR.forEach(function(c){
+      var m = res.by[c].missing; if (!m) return;
+      var why = state.rates[c].raw.trim() ? 'курс ' + c + ' не распознан' : 'нет курса для ' + c;
+      al.appendChild(el('div', { cls: 'alert warn', text: '⚠ ' + why + ': ' + m + ' ' + plural(m, ['строка не посчитана', 'строки не посчитаны', 'строк не посчитано']) }));
+    });
+    if (errRows.length) {
+      var ul = el('ul');
+      errRows.slice(0, 12).forEach(function(r){ ul.appendChild(el('li', { text: 'строка ' + r.line + ': ' + r.reason + ' — «' + r.raw + '»' })); });
+      if (errRows.length > 12) ul.appendChild(el('li', { text: 'и ещё ' + (errRows.length - 12) }));
+      al.appendChild(el('div', { cls: 'alert err' },
+        el('b', { text: 'Не распознано: ' + errRows.length + ' ' + plural(errRows.length, ['строка', 'строки', 'строк']) }), ul));
+    }
+    if (viaSpaces) {
+      al.appendChild(el('div', { cls: 'alert info', text: 'В ' + viaSpaces + ' ' + plural(viaSpaces, ['строке', 'строках', 'строках']) +
+        ' нет табуляции, сумма отделена от названия двумя и более пробелами. Проверьте эти строки.' }));
+    }
+
+    // шапка ввода
+    $('parseHead').textContent = state.nonEmpty ? 'разобрано ' + okCount + ' из ' + state.nonEmpty : '';
+
+    // результат и копирование
+    var copyBtn = $('copyBtn'), note = $('copyNote');
+    if (!copyBtn.classList.contains('done')) {
+      copyBtn.disabled = okCount === 0 || res.missing > 0;
+    }
+    $('resTotal').textContent = okCount ? 'итого ' + usd(res.centsSum) + ' USD' + (res.missing ? ' (без ' + res.missing + ')' : '') : '';
+    note.className = '';
+    if (!okCount) note.textContent = 'Скопируется таблица «название ⇥ сумма» для вставки в Excel / Google Sheets.';
+    else if (res.missing) { note.textContent = 'Копирование недоступно: введите курс, чтобы посчитать все строки.'; note.className = 'warn'; }
+    else if (errRows.length) { note.textContent = 'Нераспознанные строки скопируются с пустой суммой, чтобы строки не съехали.'; note.className = 'warn'; }
+    else note.textContent = okCount + ' ' + plural(okCount, ['строка', 'строки', 'строк']) + ', сумма с запятой, без $ и пробелов. Итог в копию не входит.';
+
+    renderCheck(res, okCount, used);
+  }
+
+  function renderCheck(res, okCount, used){
+    var box = $('check'); box.textContent = '';
+    var diff = res.centsSum - res.exactCents;
+    var big = el('div', { cls: 'total-big' },
+      el('div', { cls: 'lbl', text: 'Итого, USD' }),
+      el('div', { cls: 'v', text: okCount ? usd(res.centsSum) : '—' }),
+      el('div', { cls: 'sub', text: res.missing
+        ? 'без ' + res.missing + ' ' + plural(res.missing, ['строки', 'строк', 'строк']) + ' без курса'
+        : 'сумма округлённых строк: столько даст СУММ() после вставки' }));
+
+    var cmp = el('div', { cls: 'cmp' },
+      el('div', null, el('div', { cls: 'k', text: 'итог из неокруглённых сумм строк' }),
+        el('div', { cls: 'v', title: okCount ? C.fmtScaled(C.roundTo(res.exact, 10), 10) : '', text: okCount ? usd(res.exactCents) : '—' })),
+      el('div', null, el('div', { cls: 'k', text: 'сумма округлённых строк (копия)' }),
+        el('div', { cls: 'v', text: okCount ? usd(res.centsSum) : '—' })),
+      el('div', null, el('div', { cls: 'k', text: 'расхождение' }),
+        okCount && res.computed
+          ? (diff === 0n
+              ? el('span', { cls: 'pill ok', text: 'совпадают ✓' })
+              : el('span', { cls: 'pill warn', text: (diff > 0n ? '+' : '') + usd(diff) + ' USD · ' + absBig(diff) + ' ' + plural(Number(absBig(diff) % 100n), ['цент', 'цента', 'центов']) + ' из-за округления строк' }))
+          : el('span', { cls: 'muted', text: '—' })));
+
+    var tb = el('tbody');
+    C.CUR.forEach(function(c){
+      var b = res.by[c], rate = res.rates[c];
+      tb.appendChild(el('tr', { cls: b.count ? '' : 'zero' },
+        el('td', null, el('span', { cls: 'badge ' + c, text: c })),
+        el('td', { cls: 'num', text: String(b.count) }),
+        el('td', { cls: 'num', text: C.fmtDec(b.sum) + ' ' + c }),
+        el('td', { cls: 'r', text: state.rates[c].raw.trim() ? rateText(c) + (rate ? '' : ' (не распознан)') : 'не введён' }),
+        el('td', { cls: 'num', title: b.missing || !b.count ? '' : C.fmtScaled(C.roundTo(b.usd, 10), 10),
+          text: b.missing ? (b.missing === b.count ? '—' : 'без ' + b.missing + ' стр.') : usd(C.roundTo(b.usd, 2)) + ' USD' })));
+    });
+    var by = el('table', { cls: 'bycur' },
+      el('thead', null, el('tr', null, el('th', { text: 'Валюта' }), el('th', { cls: 'num', text: 'Строк' }),
+        el('th', { cls: 'num', text: 'Сумма в валюте' }), el('th', { text: 'Курс (как введён)' }), el('th', { cls: 'num', text: 'В USD' }))), tb);
+
+    var cnt = el('div', { cls: 'counter muted', text: 'Разобрано строк: ' + okCount + ' из ' + state.nonEmpty + ' непустых' });
+    box.appendChild(big);
+    box.appendChild(el('div', null, cmp, by, cnt));
+  }
+  function absBig(v){ return v < 0n ? -v : v; }
+
+  // ---------- копирование ----------
+  $('copyBtn').addEventListener('click', function(){
+    var btn = this, text = C.buildTsv(state.rows, state.res);
+    var done = function(){
+      btn.textContent = 'Скопировано ✓'; btn.classList.add('done');
+      clearTimeout(btn._t);
+      btn._t = setTimeout(function(){ btn.textContent = 'Скопировать'; btn.classList.remove('done'); update(); }, 1600);
+    };
+    var fallback = function(){
+      var ta = el('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (ok) done(); else alert('Не удалось скопировать автоматически. Выделите таблицу результата вручную.');
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  });
+
+  // ---------- ввод ----------
+  var src = $('src');
+  src.addEventListener('input', reparse);
+  src.addEventListener('keydown', function(e){
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      var s = src.selectionStart, en = src.selectionEnd;
+      src.setRangeText('\t', s, en, 'end'); reparse();
+    }
+  });
+  $('clearBtn').addEventListener('click', function(){
+    src.value = ''; state.overrides.clear(); state.selected.clear(); reparse(); src.focus();
+  });
+
+  reparse();
+})();
+</script>
+</body>
+</html>
